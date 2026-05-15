@@ -1,4 +1,4 @@
-local Core = loadstring(game:HttpGet("dev/util/Core.lua"))()
+local Core = loadstring(game:HttpGet("https://raw.githubusercontent.com/flazhy/QuantumLibrary/refs/heads/main/Core.lua"))()
 
 local Creator = Core.Creator
 local Tween = Core.Tween
