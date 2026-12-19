@@ -148,7 +148,7 @@ return function(Dependencies)
             local img = h("ImageLabel", {
                 Name = name, BackgroundColor3 = kind == "head" and theme.Well or white,
                 BackgroundTransparency = kind == "head" and 0 or 1, BorderSizePixel = 0, AnchorPoint = o.Anchor,
-                Position = o.Position, size = o.Size, ZIndex = o.ZIndex or 3,
+                Position = o.Position, Size = o.Size, ZIndex = o.ZIndex or 3,
                 Children = kind == "head" and { Corner(0, 1) } or nil,
             }, Parent)
             local entry = { img = img, kind = kind }
@@ -182,7 +182,7 @@ return function(Dependencies)
         end
         local info = make("PlayerInfo")
         Header(info, kit.Icons.user, "Player Info").Size = UDim2.new(1, -92, 0, 20)
-        NewAvatar(info, "Avatar", "head", { Position = UDim2.fromOffset(16, 50), size = UDim2.fromOffset(58, 58) })
+        NewAvatar(info, "Avatar", "head", { Position = UDim2.fromOffset(16, 50), Size = UDim2.fromOffset(58, 58) })
     
         local rail = 88
     
@@ -613,7 +613,7 @@ return function(Dependencies)
             AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), size = UDim2.new(0, 196, 1, 0), ZIndex = 2,
         }, hero)
         local bust = NewAvatar(stage, "HeroAvatar", "bust", {
-            Anchor = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 6), size = UDim2.fromOffset(116, 116), ZIndex = 3,
+            Anchor = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.fromOffset(116, 116), ZIndex = 3,
         })
         task.spawn(function()
     
