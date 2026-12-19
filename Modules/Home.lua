@@ -981,8 +981,8 @@ function home.Build(Window)
     local QuickRows = {}
     local function QuickRow(index, label, GetState, SetState)
         local row = kit.toggleRow(Window, quick, {
-            Name = "QuickRow", title = label, state = GetState(), Height = 31, Role = "Tile", Radius = r1.Chip, Style = "Small",
-            Inset = 10, TextRight = 62, Position = UDim2.fromOffset(8, 5 + (index - 1) * 35), size = UDim2.new(1, -16, 0, 31),
+            Name = "QuickRow", Title = label, State = GetState(), Height = 31, Role = "Tile", Radius = r1.Chip, Style = "Small",
+            Inset = 10, TextRight = 62, Position = UDim2.fromOffset(8, 5 + (index - 1) * 35), Size = UDim2.new(1, -16, 0, 31),
         })
         row.Frame.Activated:Connect(function()
             local NextState = not GetState()
