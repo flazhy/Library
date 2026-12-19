@@ -50,8 +50,8 @@ return function(Dependencies)
         return tostring(gid or 0)
     end
     function SaveSystem:GetFileName(CustomName)
-        local PlayerName = self:GetPlayerName()
-        local GameId1 = self:GetGameId()
+        local PlayerName = tostring(self:GetPlayerName() or "User")
+        local GameId1 = tostring(self:GetGameId() or 0)
         if CustomName and type(CustomName) == "string" and CustomName ~= "" then
             local base = CustomName:gsub("[^%w%s]", ""):gsub("%s+", "_")
             return PlayerName .. "-" .. base .. "-" .. GameId1 .. ".json"
