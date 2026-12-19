@@ -81,23 +81,23 @@ return function(Dependencies)
         })
     end
     local LABEL_OPTS = {
-        Font = true, TextSize = true, color = true, Align = true, VAlign = true, Wrapped = true, Rich = true,
-        size = true, Position = true, Anchor = true, ZIndex = true, Truncate = true, Children = true, Parent = true,
+        Font = true, font = true, TextSize = true, Color = true, color = true, Align = true, VAlign = true, Wrapped = true, Rich = true,
+        Size = true, size = true, Position = true, Anchor = true, ZIndex = true, Truncate = true, Children = true, Parent = true,
     }
     function Helpers.label(text, opts)
         opts = opts or {}
         local props = {
             BackgroundTransparency = 1,
-            text = text or "",
-            font = opts.Font or Enum.Font.Gotham,
+            Text = text or "",
+            Font = opts.Font or opts.font or Enum.Font.Gotham,
             TextSize = opts.TextSize or 13,
-            TextColor3 = opts.Color or PURPLE.Text,
+            TextColor3 = opts.Color or opts.color or PURPLE.Text,
             TextXAlignment = opts.Align or Enum.TextXAlignment.Left,
             TextYAlignment = opts.VAlign or Enum.TextYAlignment.Center,
             TextWrapped = opts.Wrapped or false,
             RichText = opts.Rich or false,
         }
-        if opts.Size then props.Size = opts.Size end
+        if opts.Size or opts.size then props.Size = opts.Size or opts.size end
         if opts.Position then props.Position = opts.Position end
         if opts.Anchor then props.AnchorPoint = opts.Anchor end
         if opts.ZIndex then props.ZIndex = opts.ZIndex end
