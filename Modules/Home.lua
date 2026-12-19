@@ -45,6 +45,16 @@ return function(Dependencies)
         end
         return string.format("%dm %02ds", math.floor(Seconds / 60), Seconds % 60)
     end
+    local function FlagFor(code)
+        local text = tostring(code or "")
+        if #text ~= 2 or not text:match("^%a%a$") then return nil end
+        local upper = string.upper(text)
+        local Symbols = {}
+        for i = 1, 2 do
+            Symbols[i] = utf8.char(0x1F1E6 + (string.byte(upper, i) - 65))
+        end
+        return table.concat(Symbols)
+    end
     local PIN_HINT = "Hover or tap a control and press its pin, or right-click it, to pin it here."
     local BULLETS = "••••••••"
     local DEFAULT_LINKS = {
