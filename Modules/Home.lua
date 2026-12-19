@@ -844,11 +844,11 @@ return function(Dependencies)
         end)
         if InitialCode then
             local seed = FlagFor(InitialCode)
-            RegionTile.Value.Text = seed or InitialCode
-            Window.TSet(RegionTile.Sub, InitialCode)
+            RegionTile.value.Text = seed or InitialCode
+            Window.TSet(RegionTile.sub, InitialCode)
         else
-            RegionTile.Value.Text = "-"
-            Window.TSet(RegionTile.Sub, "locating")
+            RegionTile.value.Text = "-"
+            Window.TSet(RegionTile.sub, "locating")
         end
         task.spawn(function()
             local NoException, code = pcall(function()
@@ -857,20 +857,20 @@ return function(Dependencies)
             code = NoException and tostring(code or "") or ""
     
             if code == "" and InitialCode then code = InitialCode end
-            if code ~= "" and RegionTile.Value.Parent then
+            if code ~= "" and RegionTile.value.Parent then
                 local upper = string.upper(code)
-                RegionTile.Value.Text = FlagFor(upper) or upper:sub(1, 6)
-                Window.TSet(RegionTile.Sub, upper)
-            elseif RegionTile.Value.Parent then
-                Window.TSet(RegionTile.Sub, "unavailable")
+                RegionTile.value.Text = FlagFor(upper) or upper:sub(1, 6)
+                Window.TSet(RegionTile.sub, upper)
+            elseif RegionTile.value.Parent then
+                Window.TSet(RegionTile.sub, "unavailable")
             end
         end)
     
-        ExecTile.Value.Text = ExecName
+        ExecTile.value.Text = ExecName
         if ExecVersion ~= "" then
-            Window.TSet(ExecTile.Sub, ExecVersion)
+            Window.TSet(ExecTile.sub, ExecVersion)
         else
-            Window.TSet(ExecTile.Sub, "executor")
+            Window.TSet(ExecTile.sub, "executor")
         end
     
         local function Quality(value, GoodLimit, GreatLimit, LowerIsBetter)
@@ -917,33 +917,33 @@ return function(Dependencies)
             local th = Window:Theme()
             if state.fps > 0 then
                 local color, word = Quality(state.fps, 60, 40, false)
-                Window.TSet(FpsTile.Sub, word)
-                FpsTile.Sub.TextColor3 = th.Mute
-                FpsTile.Value.Text = tostring(math.floor(state.fps + 0.5))
-                FpsTile.Value.TextColor3 = color
+                Window.TSet(FpsTile.sub, word)
+                FpsTile.sub.TextColor3 = th.Mute
+                FpsTile.value.Text = tostring(math.floor(state.fps + 0.5))
+                FpsTile.value.TextColor3 = color
             else
-                FpsTile.Sub.Text, FpsTile.Sub.TextColor3 = "", th.Mute
-                FpsTile.Value.Text = "-"
-                FpsTile.Value.TextColor3 = th.Mute
+                FpsTile.sub.Text, FpsTile.sub.TextColor3 = "", th.Mute
+                FpsTile.value.Text = "-"
+                FpsTile.value.TextColor3 = th.Mute
             end
             if state.ping > 0 then
                 local color, word = Quality(state.ping, 60, 120, true)
-                Window.TSet(PingTile.Sub, word)
-                PingTile.Sub.TextColor3 = th.Mute
-                PingTile.Value.Text = math.floor(state.ping + 0.5) .. " ms"
-                PingTile.Value.TextColor3 = color
+                Window.TSet(PingTile.sub, word)
+                PingTile.sub.TextColor3 = th.Mute
+                PingTile.value.Text = math.floor(state.ping + 0.5) .. " ms"
+                PingTile.value.TextColor3 = color
             else
-                PingTile.Sub.Text, PingTile.Sub.TextColor3 = "", th.Mute
-                PingTile.Value.Text = "-"
-                PingTile.Value.TextColor3 = th.Mute
+                PingTile.sub.Text, PingTile.sub.TextColor3 = "", th.Mute
+                PingTile.value.Text = "-"
+                PingTile.value.TextColor3 = th.Mute
             end
     
-            RegionTile.Value.TextColor3, ExecTile.Value.TextColor3 = white, th.AccentLight
-            RegionTile.Sub.TextColor3, ExecTile.Sub.TextColor3 = th.Mute, th.Mute
+            RegionTile.value.TextColor3, ExecTile.value.TextColor3 = white, th.AccentLight
+            RegionTile.sub.TextColor3, ExecTile.sub.TextColor3 = th.Mute, th.Mute
             FpsTile.Caption.TextColor3, PingTile.Caption.TextColor3 = th.Mute, th.Mute
             RegionTile.Caption.TextColor3, ExecTile.Caption.TextColor3 = th.Mute, th.Mute
-            FpsTile.Icon.ImageColor3, PingTile.Icon.ImageColor3 = th.SubText, th.SubText
-            RegionTile.Icon.ImageColor3, ExecTile.Icon.ImageColor3 = th.SubText, th.SubText
+            FpsTile.icon.ImageColor3, PingTile.icon.ImageColor3 = th.SubText, th.SubText
+            RegionTile.icon.ImageColor3, ExecTile.icon.ImageColor3 = th.SubText, th.SubText
             PaintSpark(th)
         end
         local Pinned = make("Pinned")
