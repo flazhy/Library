@@ -54,7 +54,7 @@ return function(Dependencies)
         local GameId1 = self:GetGameId()
         if CustomName and type(CustomName) == "string" and CustomName ~= "" then
             local base = CustomName:gsub("[^%w%s]", ""):gsub("%s+", "_")
-            return PlayerName .. "-" .. base .. "-" .. gameId .. ".json"
+            return PlayerName .. "-" .. base .. "-" .. GameId1 .. ".json"
         end
         if not self._fileName then
             local GameName
@@ -62,7 +62,7 @@ return function(Dependencies)
             if NoException and type(name) == "string" and name ~= "" then GameName = name end
             GameName = (GameName and GameName:gsub("[^%w%s]", ""):gsub("%s+", "_"))
             if not GameName or GameName == "" then GameName = GameId1 end
-            self._fileName = PlayerName .. "-" .. GameName .. "-" .. gameId .. ".json"
+            self._fileName = PlayerName .. "-" .. GameName .. "-" .. GameId1 .. ".json"
         end
         return self._fileName
     end
