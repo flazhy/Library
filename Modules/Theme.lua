@@ -96,6 +96,11 @@ return function(Dependencies)
             Accent = { 255, 122, 32 }, AccentLight = { 255, 176, 98 }, AccentDark = { 190, 76, 12 },
             Text = { 255, 249, 244 }, SubText = { 246, 208, 172 }, Mute = { 192, 152, 122 },
         })),
+        Christmas = make("Christmas", WithStatus({
+            Body = { 10, 25, 20 }, Card = { 16, 40, 31 }, Tile = { 22, 53, 40 }, Line = { 55, 67, 43 }, Track = { 30, 51, 39 },
+            Accent = { 190, 34, 57 }, AccentLight = { 245, 199, 105 }, AccentDark = { 117, 20, 40 },
+            Text = { 255, 248, 232 }, SubText = { 215, 220, 190 }, Mute = { 148, 171, 145 },
+        })),
     }
     local function key(color)
         return math.floor(color.R * 255 + 0.5) * 65536 + math.floor(color.G * 255 + 0.5) * 256 + math.floor(color.B * 255 + 0.5)
