@@ -161,7 +161,7 @@ function kit.card(Window, Parent1, o)
     o = o or {}
     local theme = Window:Theme()
     local role = o.Role or "Card"
-    local line = o.Stroke and Stroke1(theme.Line, 0, 1) or nil
+    local line = o.Stroke and Stroke(theme.Line, 0, 1) or nil
     local props = {
         Name = o.Name or "Card", BackgroundColor3 = o.Tone and white or theme[role], BackgroundTransparency = o.Transparency or 0,
         BorderSizePixel = 0, size = o.Size or UDim2.new(1, 0, 0, o.Height or 46), LayoutOrder = o.Order or 0,
@@ -303,7 +303,7 @@ function kit.input(Window, Parent1, o)
     o = o or {}
     local theme = Window:Theme()
     local z = o.ZIndex or 3
-    local rim = Stroke1(theme.Line, 0, 1)
+    local rim = Stroke(theme.Line, 0, 1)
     rim.Name = "Edge"
     local pill = h("Frame", {
         Name = o.Name or "InputPill", BackgroundColor3 = theme.Well, BorderSizePixel = 0, AnchorPoint = o.Anchor,
@@ -336,7 +336,7 @@ function kit.switch(Window, Parent1, state, o)
     local k1 = m.knob
     local offx, onx = m.pad, m.w - k1 - m.pad
     local function rest(on) return UDim2.new(0, on and onx or offx, 0.5, 0) end
-    local edge = Stroke1(state and theme.AccentLight or theme.Line, 0, 1)
+    local edge = Stroke(state and theme.AccentLight or theme.Line, 0, 1)
     edge.Name = "Edge"
     local track = h("Frame", {
         Name = "Switch", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(o.Inset or 16), 0.5, 0),
@@ -462,7 +462,7 @@ function kit.slider(Window, Parent1, o)
     local ValueBox1 = h("Frame", {
         Name = "ValueBox", BackgroundColor3 = theme.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -16, 0, 10), size = UDim2.fromOffset(60, 28), ZIndex = 3,
-        Children = { Corner(9), Stroke1(theme.Line, 0, 1) },
+        Children = { Corner(9), Stroke(theme.Line, 0, 1) },
     }, frame)
     local value = h("TextBox", {
         Name = "Value", BackgroundTransparency = 1, BorderSizePixel = 0, size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(4, 0),
@@ -470,7 +470,7 @@ function kit.slider(Window, Parent1, o)
         TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
         ClearTextOnFocus = false, TextEditable = o.Editable ~= false, ZIndex = 4,
     }, ValueBox1)
-    local rim = Stroke1(theme.Line, 0, 1)
+    local rim = Stroke(theme.Line, 0, 1)
     rim.Name = "Edge"
     local track = h("Frame", {
         Name = "Track", BackgroundColor3 = theme.Well, BorderSizePixel = 0, Position = UDim2.fromOffset(16, 51),
@@ -582,7 +582,7 @@ function kit.actionButton(Window, Parent1, text, o)
     o = o or {}
     local v = ACTION[o.Variant or "Soft"]
     local theme = Window:Theme()
-    local edge = Stroke1(theme[v.Edge], 0, 1)
+    local edge = Stroke(theme[v.Edge], 0, 1)
     edge.Name = "Edge"
     local pad = o.PadX or 16
     local btn = h("TextButton", {
