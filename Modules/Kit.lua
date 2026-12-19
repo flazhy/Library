@@ -188,7 +188,7 @@ return function(Dependencies)
         DialogTitle = { f.Title, 18, "Text" },
         DialogSub = { f.Light, 13, "Mute" },
         Menu = { f.Title, 16, "Text" },
-        title = { f.Title, 16, "Text" },
+        Title = { f.Title, 16, "Text" },
         Head = { f.Title, 14, "Text" },
         Body = { f.Body, 14, "Text" },
         Small = { f.Body, 13, "Text" },
@@ -198,7 +198,7 @@ return function(Dependencies)
     }
     kit.Styles = STYLES
     function kit.text(Window, text, style, o)
-        local st = STYLES[style or "Body"]
+        local st = STYLES[style or "Body"] or STYLES.Body
         local opts = { Font = st[1], TextSize = st[2], color = Window:Theme()[st[3]] }
         if o then
             for k,v in pairs(o) do opts[k] = v end
@@ -206,7 +206,7 @@ return function(Dependencies)
         return Window.TLabel(text, opts)
     end
     function kit.plain(Window, text, style, o)
-        local st = STYLES[style or "Body"]
+        local st = STYLES[style or "Body"] or STYLES.Body
         local opts = { Font = st[1], TextSize = st[2], color = Window:Theme()[st[3]] }
         if o then
             for k,v in pairs(o) do opts[k] = v end
