@@ -1,10 +1,14 @@
 local Library = ...
-local Helpers, Motor, Theme = Library.Helpers, Library.Motor, Library.Theme
-local UIS = game:GetService("UserInputService")
-local h, corner, stroke = Helpers.h, Helpers.corner, Helpers.stroke
-local R, F = Theme.Radius, Theme.Fonts
-local WHITE = Color3.new(1, 1, 1)
+local Services = Library.Services
+local Motor = Library.Motor
+local Theme = Library.Theme
+local Helpers = Library.Helpers
+
+local New, Corner, Stroke = Helpers.New, Helpers.Corner, Helpers.Stroke
+local Radius, Fonts = Theme.Radius, Theme.Fonts
+local White = Color3.new(1, 1, 1)
 local Kit = {}
+
 Kit.Icons = {
     home = "rbxassetid://10723407389", crown = "rbxassetid://10709818626", rocket = "rbxassetid://10734934585",
     wifi = "rbxassetid://10747382504", globe = "rbxassetid://10723404337", cpu = "rbxassetid://10709813383",
@@ -25,571 +29,611 @@ Kit.Icons = {
     eye = "rbxassetid://10723346959", eyeOff = "rbxassetid://10723346871", expand = "rbxassetid://10723346553",
     grip = "rbxassetid://10723405236",
 }
+
 Kit.Brands = {
     discord = { Icon = "rbxassetid://129297846250682" },
     tiktok = { Icon = "http://www.roblox.com/asset/?id=14620084334" },
 }
-function Kit.brand(name)
-    if type(name) ~= "string" then return nil end
-    return Kit.Brands[string.lower(name)]
+
+function Kit.Brand(Name: any)
+    if type(Name) ~= "string" then return nil end
+    return Kit.Brands[string.lower(Name)]
 end
+
 Kit.Logo = "rbxassetid://87383580130479"
 Kit.Motion = { Fast = 0.12, Base = 0.2, Slow = 0.32, Ease = "Quint.Out", Pop = "Back.Out", Soft = "Sine.Out" }
-function Kit.tone(inst, from, to, rotation)
-    inst.BackgroundColor3 = WHITE
-    return h("UIGradient", { Name = "Tone", Color = ColorSequence.new(from, to), Rotation = rotation or 90 }, inst)
+
+function Kit.Tone(Object: Instance, From: any, Goal: any, Rotation: number?)
+    Object.BackgroundColor3 = White
+    return New("UIGradient", { Name = "Tone", Color = ColorSequence.new(From, Goal), Rotation = Rotation or 90 }, Object)
 end
-local RIPPLE_IMAGE = "rbxassetid://266543268"
-local RIPPLE_COLOR = Color3.fromRGB(240, 230, 255)
-local RIPPLE_TIME = 0.38
-local rippleHosts = setmetatable({}, { __mode = "k" })
-local rippleZ = setmetatable({}, { __mode = "k" })
-local function chainScale(inst)
-    local scale = 1
-    local node = inst
-    while node and not node:IsA("ScreenGui") do
-        local ui = node:FindFirstChildOfClass("UIScale")
-        if ui and ui.Scale > 0 then scale = scale * ui.Scale end
-        node = node.Parent
+
+local RippleImage = "rbxassetid://266543268"
+local RippleColor = Color3.fromRGB(240, 230, 255)
+local RippleTime = 0.38
+local RippleHosts = setmetatable({}, { __mode = "k" })
+local RippleZ = setmetatable({}, { __mode = "k" })
+
+local function ChainScale(Object: Instance)
+    local Scale = 1
+    local Node = Object
+    while Node and not Node:IsA("ScreenGui") do
+        local Interface = Node:FindFirstChildOfClass("UIScale")
+        if Interface and Interface.Scale > 0 then Scale *= Interface.Scale end
+        Node = Node.Parent
     end
-    if scale <= 0 then return 1 end
-    return scale
+    if Scale <= 0 then return 1 end
+    return Scale
 end
-local function topZ(inst)
-    local cached = rippleZ[inst]
-    if cached then return cached end
-    local z = 1
-    for _, d in ipairs(inst:GetDescendants()) do
-        if d:IsA("GuiObject") and d.ZIndex > z then z = d.ZIndex end
+
+local function TopZ(Object: Instance)
+    local Cached = RippleZ[Object]
+    if Cached then return Cached end
+    local Depth = 1
+    for _, v in ipairs(Object:GetDescendants()) do
+        if v:IsA("GuiObject") and v.ZIndex > Depth then Depth = v.ZIndex end
     end
-    rippleZ[inst] = z
-    return z
+    RippleZ[Object] = Depth
+    return Depth
 end
-local function splash(button, x, y)
-    if Motor.Lite or not button.Parent then return end
-    local old = rippleHosts[button]
-    if old and old.Parent then old:Destroy() end
-    rippleHosts[button] = nil
-    local gui = button:FindFirstAncestorWhichIsA("ScreenGui")
-    if not gui then return end
-    local target, node = button, button
-    while node.Parent and not node.Parent:IsA("ScreenGui") do
-        node = node.Parent
-        target = node
+
+local function Splash(Button: GuiButton?, X: any, Y: any)
+    if Motor.Lite or not Button.Parent then return end
+    local Old = RippleHosts[Button]
+    if Old and Old.Parent then Old:Destroy() end
+    RippleHosts[Button] = nil
+    local Gui = Button:FindFirstAncestorWhichIsA("ScreenGui")
+    if not Gui then return end
+    local Target, Node = Button, Button
+    while Node.Parent and not Node.Parent:IsA("ScreenGui") do
+        Node = Node.Parent
+        Target = Node
     end
-    local at, area = button.AbsolutePosition, button.AbsoluteSize
-    local from = target.AbsolutePosition
-    local scale = chainScale(target)
-    local ratio = chainScale(button) / scale
-    local width, height = area.X / scale, area.Y / scale
-    if width < 2 or height < 2 then return end
-    local originX, originY = width / 2, height / 2
-    if x and y then
-        local relX, relY = (x - at.X) / scale, (y - at.Y) / scale
-        if relX >= 0 and relY >= 0 and relX <= width and relY <= height then
-            originX, originY = relX, relY
+    local Point, Area = Button.AbsolutePosition, Button.AbsoluteSize
+    local From = Target.AbsolutePosition
+    local Scale = ChainScale(Target)
+    local Ratio = ChainScale(Button) / Scale
+    local Width, Height = Area.X / Scale, Area.Y / Scale
+    if Width < 2 or Height < 2 then return end
+    local OriginX, OriginY = Width / 2, Height / 2
+    if X and Y then
+        local RelativeX, RelativeY = (X - Point.X) / Scale, (Y - Point.Y) / Scale
+        if RelativeX >= 0 and RelativeY >= 0 and RelativeX <= Width and RelativeY <= Height then
+            OriginX, OriginY = RelativeX, RelativeY
         end
     end
-    local host = h("Frame", {
+    local Host = New("Frame", {
         Name = "ClickRipple", BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true,
-        Active = false, ZIndex = topZ(target) + 1,
-        Position = UDim2.fromOffset((at.X - from.X) / scale, (at.Y - from.Y) / scale),
-        Size = UDim2.fromOffset(width, height),
-    }, target)
-    rippleHosts[button] = host
-    local edge = button:FindFirstChildOfClass("UICorner")
-    if edge then
-        local radius = edge.CornerRadius
-        h("UICorner", { CornerRadius = UDim.new(radius.Scale, radius.Offset * ratio) }, host)
+        Active = false, ZIndex = TopZ(Target) + 1,
+        Position = UDim2.fromOffset((Point.X - From.X) / Scale, (Point.Y - From.Y) / Scale),
+        Size = UDim2.fromOffset(Width, Height),
+    }, Target)
+    RippleHosts[Button] = Host
+    local Edge = Button:FindFirstChildOfClass("UICorner")
+    if Edge then
+        local Rounding = Edge.CornerRadius
+        New("UICorner", { CornerRadius = UDim.new(Rounding.Scale, Rounding.Offset * Ratio) }, Host)
     end
-    local reachX = math.max(originX, width - originX)
-    local reachY = math.max(originY, height - originY)
-    local reach = math.sqrt(reachX * reachX + reachY * reachY)
-    local diameter = math.max(reach * 2, height * 1.4)
-    local circle = h("ImageLabel", {
-        Name = "Circle", BackgroundTransparency = 1, Image = RIPPLE_IMAGE, ImageColor3 = RIPPLE_COLOR,
+    local ReachX = math.max(OriginX, Width - OriginX)
+    local ReachY = math.max(OriginY, Height - OriginY)
+    local Reach = math.sqrt(ReachX * ReachX + ReachY * ReachY)
+    local Diameter = math.max(Reach * 2, Height * 1.4)
+    local Circle = New("ImageLabel", {
+        Name = "Circle", BackgroundTransparency = 1, Image = RippleImage, ImageColor3 = RippleColor,
         ImageTransparency = 0.68, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6),
-        Position = UDim2.fromOffset(originX, originY), ZIndex = topZ(target) + 2, Active = false,
-    }, host)
-    Motor.Tween(circle, { Size = UDim2.fromOffset(diameter, diameter), ImageTransparency = 1 }, RIPPLE_TIME, "Cubic.Out", function()
-        if host.Parent then host:Destroy() end
-        if rippleHosts[button] == host then rippleHosts[button] = nil end
+        Position = UDim2.fromOffset(OriginX, OriginY), ZIndex = TopZ(Target) + 2, Active = false,
+    }, Host)
+    Motor.Tween(Circle, { Size = UDim2.fromOffset(Diameter, Diameter), ImageTransparency = 1 }, RippleTime, "Cubic.Out", function()
+        if Host.Parent then Host:Destroy() end
+        if RippleHosts[Button] == Host then RippleHosts[Button] = nil end
     end)
 end
-function Kit.holdScroll(inst)
-    local held = {}
-    local node = inst.Parent
-    while node do
-        if node:IsA("ScrollingFrame") and node.ScrollingEnabled then
-            node.ScrollingEnabled = false
-            held[#held + 1] = node
+
+function Kit.HoldScroll(Object: Instance)
+    local Held = {}
+    local Node = Object.Parent
+    while Node do
+        if Node:IsA("ScrollingFrame") and Node.ScrollingEnabled then
+            Node.ScrollingEnabled = false
+            Held[#Held + 1] = Node
         end
-        node = node.Parent
+        Node = Node.Parent
     end
     return function()
-        for _, frame in ipairs(held) do frame.ScrollingEnabled = true end
-        held = {}
+        for _, v in ipairs(Held) do v.ScrollingEnabled = true end
+        Held = {}
     end
 end
-function Kit.highlight(frame, strength)
-    if not frame or frame:FindFirstChild("TopHighlight") then return end
-    local inst = h("Frame", {
+
+function Kit.Highlight(Frame: GuiObject?, Strength: any)
+    if not Frame or Frame:FindFirstChild("TopHighlight") then return end
+    local Object = New("Frame", {
         Name = "TopHighlight", BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 1 - (tonumber(strength) or 0.055),
+        BackgroundTransparency = 1 - (tonumber(Strength) or 0.055),
         BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), ZIndex = 2,
-    }, frame)
-    h("UIGradient", {
+    }, Frame)
+    New("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0),
             NumberSequenceKeypoint.new(0.45, 0.45),
             NumberSequenceKeypoint.new(1, 1),
         }),
-    }, inst)
-    return inst
+    }, Object)
+    return Object
 end
-function Kit.ripple(button)
-    if not button or not button:IsA("GuiButton") then return end
-    button.Activated:Connect(function(input)
-        local at = input and input.Position
-        pcall(splash, button, at and at.X, at and at.Y)
+
+function Kit.Ripple(Button: GuiButton?)
+    if not Button or not Button:IsA("GuiButton") then return end
+    Button.Activated:Connect(function(Input: InputObject?)
+        local Point = Input and Input.Position
+        pcall(Splash, Button, Point and Point.X, Point and Point.Y)
     end)
 end
-function Kit.card(Window, parent, o)
-    o = o or {}
-    local theme = Window:Theme()
-    local role = o.Role or "Card"
-    local line = o.Stroke and stroke(theme.Line, 0, 1) or nil
-    local props = {
-        Name = o.Name or "Card", BackgroundColor3 = o.Tone and WHITE or theme[role], BackgroundTransparency = o.Transparency or 0,
-        BorderSizePixel = 0, Size = o.Size or UDim2.new(1, 0, 0, o.Height or 46), LayoutOrder = o.Order or 0,
-        Visible = o.Visible ~= false, ZIndex = o.ZIndex or 1, ClipsDescendants = o.Clip or false,
-        Children = { corner(o.Radius or R.Card), line },
+
+function Kit.Card(Window: any, Parent: Instance, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    local Role = Options.Role or "Card"
+    local Line = Options.Stroke and Stroke(Palette.Line, 0, 1) or nil
+    local Props = {
+        Name = Options.Name or "Card", BackgroundColor3 = Options.Tone and White or Palette[Role], BackgroundTransparency = Options.Transparency or 0,
+        BorderSizePixel = 0, Size = Options.Size or UDim2.new(1, 0, 0, Options.Height or 46), LayoutOrder = Options.Order or 0,
+        Visible = Options.Visible ~= false, ZIndex = Options.ZIndex or 1, ClipsDescendants = Options.Clip or false,
+        Children = { Corner(Options.Radius or Radius.Card), Line },
     }
-    if o.Auto then props.AutomaticSize = Enum.AutomaticSize.Y end
-    if o.Position then props.Position = o.Position end
-    if o.Anchor then props.AnchorPoint = o.Anchor end
-    if o.Button then
-        props.Text = ""
-        props.AutoButtonColor = false
+    if Options.Auto then Props.AutomaticSize = Enum.AutomaticSize.Y end
+    if Options.Position then Props.Position = Options.Position end
+    if Options.Anchor then Props.AnchorPoint = Options.Anchor end
+    if Options.Button then
+        Props.Text = ""
+        Props.AutoButtonColor = false
     end
-    local frame = h(o.Button and "TextButton" or "Frame", props, parent)
-    local card = { Frame = frame, Window = Window, Role = role, Line = line }
-    if o.Tone then card.Tone = Kit.tone(frame, theme[o.Tone[1]], theme[o.Tone[2]], o.Tone[3]) end
-    return frame, card
+    local Frame = New(Options.Button and "TextButton" or "Frame", Props, Parent)
+    local Card = { Frame = Frame, Window = Window, Role = Role, Line = Line }
+    if Options.Tone then Card.Tone = Kit.Tone(Frame, Palette[Options.Tone[1]], Palette[Options.Tone[2]], Options.Tone[3]) end
+    return Frame, Card
 end
-local STYLES = {
-    Hero = { F.Hero, 34, "Text" },
-    Display = { F.Hero, 26, "Text" },
-    HeaderTitle = { F.Hero, 20, "Text" },
-    HeaderSub = { F.Body, 14, "SubText" },
-    DialogTitle = { F.Title, 18, "Text" },
-    DialogSub = { F.Light, 13, "Mute" },
-    Menu = { F.Title, 16, "Text" },
-    Title = { F.Title, 16, "Text" },
-    Head = { F.Title, 14, "Text" },
-    Body = { F.Body, 14, "Text" },
-    Small = { F.Body, 13, "Text" },
-    Sub = { F.Light, 13, "SubText" },
-    Cap = { F.Light, 12, "Mute" },
-    Tag = { F.Title, 12, "SubText" },
+
+local Styles = {
+    Hero = { Fonts.Hero, 34, "Text" },
+    Display = { Fonts.Hero, 26, "Text" },
+    HeaderTitle = { Fonts.Hero, 20, "Text" },
+    HeaderSub = { Fonts.Body, 14, "SubText" },
+    DialogTitle = { Fonts.Title, 18, "Text" },
+    DialogSub = { Fonts.Light, 13, "Mute" },
+    Menu = { Fonts.Title, 16, "Text" },
+    Title = { Fonts.Title, 16, "Text" },
+    Head = { Fonts.Title, 14, "Text" },
+    Body = { Fonts.Body, 14, "Text" },
+    Small = { Fonts.Body, 13, "Text" },
+    Sub = { Fonts.Light, 13, "SubText" },
+    Cap = { Fonts.Light, 12, "Mute" },
+    Tag = { Fonts.Title, 12, "SubText" },
 }
-Kit.Styles = STYLES
-function Kit.text(Window, text, style, o)
-    local st = STYLES[style or "Body"]
-    local opts = { Font = st[1], TextSize = st[2], Color = Window:Theme()[st[3]] }
-    if o then
-        for k, v in pairs(o) do opts[k] = v end
+
+Kit.Styles = Styles
+
+function Kit.Text(Window: any, Text: string, Style: any, Options: { [string]: any }?)
+    local State = Styles[Style or "Body"]
+    local Settings = { Font = State[1], TextSize = State[2], Color = Window:Theme()[State[3]] }
+    if Options then
+        for k, v in pairs(Options) do Settings[k] = v end
     end
-    return Window.TLabel(text, opts)
+    return Window.TLabel(Text, Settings)
 end
-function Kit.plain(Window, text, style, o)
-    local st = STYLES[style or "Body"]
-    local opts = { Font = st[1], TextSize = st[2], Color = Window:Theme()[st[3]] }
-    if o then
-        for k, v in pairs(o) do opts[k] = v end
+
+function Kit.Plain(Window: any, Text: string, Style: any, Options: { [string]: any }?)
+    local State = Styles[Style or "Body"]
+    local Settings = { Font = State[1], TextSize = State[2], Color = Window:Theme()[State[3]] }
+    if Options then
+        for k, v in pairs(Options) do Settings[k] = v end
     end
-    return Helpers.label(text, opts)
+    return Helpers.Label(Text, Settings)
 end
-function Kit.cardText(Window, card, title, desc, o)
-    o = o or {}
-    local left, right, pad = o.Left or 16, o.Right or 16, o.PadY or 14
-    if type(desc) ~= "string" or desc == "" then
-        local only = Kit.text(Window, title, o.Style or "Head", {
-            Name = "Title", Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -(left + right), 1, 0),
-            Truncate = true, ZIndex = 3, Parent = card,
+
+function Kit.CardText(Window: any, Card: GuiObject, Title: any, Description: any, Options: { [string]: any }?)
+    Options = Options or {}
+    local Left, Right, Pad = Options.Left or 16, Options.Right or 16, Options.PadY or 14
+    if type(Description) ~= "string" or Description == "" then
+        local Only = Kit.Text(Window, Title, Options.Style or "Head", {
+            Name = "Title", Position = UDim2.fromOffset(Left, 0), Size = UDim2.new(1, -(Left + Right), 1, 0),
+            Truncate = true, ZIndex = 3, Parent = Card,
         })
-        return only, only
+        return Only, Only
     end
-    local col = h("Frame", {
-        Name = "Text", BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 0), ZIndex = 2,
-        Size = UDim2.new(1, -(left + right), 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+    local Column = New("Frame", {
+        Name = "Text", BackgroundTransparency = 1, Position = UDim2.fromOffset(Left, 0), ZIndex = 2,
+        Size = UDim2.new(1, -(Left + Right), 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
         Children = {
-            h("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }),
-            h("UIPadding", { PaddingTop = UDim.new(0, pad), PaddingBottom = UDim.new(0, pad) }),
+            New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }),
+            New("UIPadding", { PaddingTop = UDim.new(0, Pad), PaddingBottom = UDim.new(0, Pad) }),
         },
-    }, card)
-    local titleLabel = Kit.text(Window, title, o.Style or "Head", {
+    }, Card)
+    local TitleLabel = Kit.Text(Window, Title, Options.Style or "Head", {
         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Truncate = true, LayoutOrder = 1,
-        ZIndex = 3, Parent = col,
+        ZIndex = 3, Parent = Column,
     })
-    local descLabel = Kit.text(Window, desc, "Sub", {
+    local DescriptionLabel = Kit.Text(Window, Description, "Sub", {
         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Wrapped = true,
-        VAlign = Enum.TextYAlignment.Top, LayoutOrder = 2, ZIndex = 3, Parent = col,
+        VAlign = Enum.TextYAlignment.Top, LayoutOrder = 2, ZIndex = 3, Parent = Column,
     })
-    return col, titleLabel, descLabel
+    return Column, TitleLabel, DescriptionLabel
 end
-function Kit.chipBox(Window, parent, o)
-    o = o or {}
-    local theme = Window:Theme()
-    return h("Frame", {
-        Name = o.Name or "Chip", BackgroundColor3 = theme[o.Role or "Well"], BackgroundTransparency = o.Transparency or 0,
-        BorderSizePixel = 0, AnchorPoint = o.Anchor, Position = o.Position, Size = o.Size or UDim2.fromOffset(80, 28),
-        ZIndex = o.ZIndex or 3, Children = { corner(o.Radius or R.Chip) },
-    }, parent)
+
+function Kit.ChipBox(Window: any, Parent: Instance, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    return New("Frame", {
+        Name = Options.Name or "Chip", BackgroundColor3 = Palette[Options.Role or "Well"], BackgroundTransparency = Options.Transparency or 0,
+        BorderSizePixel = 0, AnchorPoint = Options.Anchor, Position = Options.Position, Size = Options.Size or UDim2.fromOffset(80, 28),
+        ZIndex = Options.ZIndex or 3, Children = { Corner(Options.Radius or Radius.Chip) },
+    }, Parent)
 end
-function Kit.icon(parent, id, size, color, o)
-    local props = {
-        BackgroundTransparency = 1, Image = id, ImageColor3 = color or WHITE,
-        Size = UDim2.fromOffset(size, size), BorderSizePixel = 0,
+
+function Kit.Icon(Parent: Instance, Id: any, Size: any, Color: Color3?, Options: { [string]: any }?)
+    local Props = {
+        BackgroundTransparency = 1, Image = Id, ImageColor3 = Color or White,
+        Size = UDim2.fromOffset(Size, Size), BorderSizePixel = 0,
     }
-    if o then
-        for k, v in pairs(o) do props[k] = v end
+    if Options then
+        for k, v in pairs(Options) do Props[k] = v end
     end
-    return h("ImageLabel", props, parent)
+    return New("ImageLabel", Props, Parent)
 end
-function Kit.iconTile(Window, parent, id, size, o)
-    o = o or {}
-    local theme = Window:Theme()
-    local natural = o.Natural == true
-    local tile = h("Frame", {
-        Name = "IconTile", BackgroundColor3 = o.Fill or theme[natural and "Line" or "Tile"], BorderSizePixel = 0,
-        Size = UDim2.fromOffset(size, size), AnchorPoint = o.Anchor, Position = o.Position,
-        Children = { corner(o.Radius or R.Tile) },
-    }, parent)
-    local look = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
-    if natural then look.ScaleType = Enum.ScaleType.Fit end
-    local ico = Kit.icon(tile, id, math.floor(size * (o.Ratio or (natural and 0.62 or 0.5))),
-        natural and WHITE or (o.Color or theme.AccentLight), look)
-    return tile, ico
+
+function Kit.IconTile(Window: any, Parent: Instance, Id: any, Size: any, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    local Natural = Options.Natural == true
+    local Tile = New("Frame", {
+        Name = "IconTile", BackgroundColor3 = Options.Fill or Palette[Natural and "Line" or "Tile"], BorderSizePixel = 0,
+        Size = UDim2.fromOffset(Size, Size), AnchorPoint = Options.Anchor, Position = Options.Position,
+        Children = { Corner(Options.Radius or Radius.Tile) },
+    }, Parent)
+    local Look = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
+    if Natural then Look.ScaleType = Enum.ScaleType.Fit end
+    local Icon = Kit.Icon(Tile, Id, math.floor(Size * (Options.Ratio or (Natural and 0.62 or 0.5))),
+        Natural and White or (Options.Color or Palette.AccentLight), Look)
+    return Tile, Icon
 end
-function Kit.sectionTitle(Window, parent, text, order, top)
-    top = top or 0
-    local row = h("Frame", {
-        Name = "SectionTitle", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30 + top), LayoutOrder = order or 0,
-    }, parent)
-    local label = Kit.text(Window, text, "Menu", {
-        Position = UDim2.new(0, 4, 0, top), Size = UDim2.new(1, -8, 0, 30), Truncate = true, Parent = row,
+
+function Kit.SectionTitle(Window: any, Parent: Instance, Text: string, Order: number?, Top: any)
+    Top = Top or 0
+    local Row = New("Frame", {
+        Name = "SectionTitle", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30 + Top), LayoutOrder = Order or 0,
+    }, Parent)
+    local Label = Kit.Text(Window, Text, "Menu", {
+        Position = UDim2.new(0, 4, 0, Top), Size = UDim2.new(1, -8, 0, 30), Truncate = true, Parent = Row,
     })
-    return row, label
+    return Row, Label
 end
-function Kit.badge(Window, parent, text, o)
-    o = o or {}
-    local theme = Window:Theme()
-    local z = o.ZIndex or 3
-    local frame = h("Frame", {
-        Name = o.Name or "Badge", BackgroundColor3 = theme.Accent, BorderSizePixel = 0, Size = o.Size or UDim2.fromOffset(24, 18),
-        AnchorPoint = o.Anchor, Position = o.Position, LayoutOrder = o.Order or 0, ZIndex = z, Children = { corner(0, 1) },
-    }, parent)
-    local label = Kit.plain(Window, text, "Tag", {
-        Size = UDim2.new(1, 0, 1, 0), Color = theme.OnAccent, Align = Enum.TextXAlignment.Center, TextSize = 12,
-        ZIndex = z + 1, Parent = frame,
+
+function Kit.Badge(Window: any, Parent: Instance, Text: string, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    local Depth = Options.ZIndex or 3
+    local Frame = New("Frame", {
+        Name = Options.Name or "Badge", BackgroundColor3 = Palette.Accent, BorderSizePixel = 0, Size = Options.Size or UDim2.fromOffset(24, 18),
+        AnchorPoint = Options.Anchor, Position = Options.Position, LayoutOrder = Options.Order or 0, ZIndex = Depth, Children = { Corner(0, 1) },
+    }, Parent)
+    local Label = Kit.Plain(Window, Text, "Tag", {
+        Size = UDim2.new(1, 0, 1, 0), Color = Palette.OnAccent, Align = Enum.TextXAlignment.Center, TextSize = 12,
+        ZIndex = Depth + 1, Parent = Frame,
     })
-    return frame, label
+    return Frame, Label
 end
-function Kit.input(Window, parent, o)
-    o = o or {}
-    local theme = Window:Theme()
-    local z = o.ZIndex or 3
-    local rim = stroke(theme.Line, 0.5, 1)
-    rim.Name = "Edge"
-    local pill = h("Frame", {
-        Name = o.Name or "InputPill", BackgroundColor3 = theme.Well, BorderSizePixel = 0, AnchorPoint = o.Anchor,
-        Position = o.Position, Size = o.Size or UDim2.new(1, 0, 0, 34), LayoutOrder = o.Order or 0, ZIndex = z,
-        Children = { corner(o.Radius or 12), rim },
-    }, parent)
-    local box = h("TextBox", {
-        Name = o.BoxName or "Input", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(14, 0),
-        Size = UDim2.new(1, -28, 1, 0), Font = Enum.Font.GothamMedium, TextColor3 = theme.Text,
-        PlaceholderColor3 = theme.Mute, PlaceholderText = o.Placeholder or "Enter here...", TextSize = o.TextSize or 14,
-        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = o.Text or "",
-        ClearTextOnFocus = false, ZIndex = z + 1,
-    }, pill)
-    box.Focused:Connect(function()
-        Motor.Tween(rim, { Color = Window:Theme().Accent }, 0.18, "Quad.Out")
+
+function Kit.Input(Window: any, Parent: Instance, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    local Depth = Options.ZIndex or 3
+    local Rim = Stroke(Palette.Line, 0.5, 1)
+    Rim.Name = "Edge"
+    local Pill = New("Frame", {
+        Name = Options.Name or "InputPill", BackgroundColor3 = Palette.Well, BorderSizePixel = 0, AnchorPoint = Options.Anchor,
+        Position = Options.Position, Size = Options.Size or UDim2.new(1, 0, 0, 34), LayoutOrder = Options.Order or 0, ZIndex = Depth,
+        Children = { Corner(Options.Radius or 12), Rim },
+    }, Parent)
+    local Box = New("TextBox", {
+        Name = Options.BoxName or "Input", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(14, 0),
+        Size = UDim2.new(1, -28, 1, 0), Font = Enum.Font.GothamMedium, TextColor3 = Palette.Text,
+        PlaceholderColor3 = Palette.Mute, PlaceholderText = Options.Placeholder or "Enter here...", TextSize = Options.TextSize or 14,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = Options.Text or "",
+        ClearTextOnFocus = false, ZIndex = Depth + 1,
+    }, Pill)
+    Box.Focused:Connect(function()
+        Motor.Tween(Rim, { Color = Window:Theme().Accent }, 0.18, "Quad.Out")
     end)
-    box.FocusLost:Connect(function()
-        Motor.Tween(rim, { Color = Window:Theme().Line }, 0.22, "Quad.Out")
+    Box.FocusLost:Connect(function()
+        Motor.Tween(Rim, { Color = Window:Theme().Line }, 0.22, "Quad.Out")
     end)
-    return pill, box, rim
+    return Pill, Box, Rim
 end
-local SIZES = {
+
+local Sizes = {
     Normal = { W = 50, H = 28, Knob = 20, Pad = 4, Stretch = 6 },
     Compact = { W = 40, H = 22, Knob = 16, Pad = 3, Stretch = 4 },
 }
-function Kit.switch(Window, parent, state, o)
-    o = o or {}
-    local theme = Window:Theme()
-    local m = o.Compact and SIZES.Compact or SIZES.Normal
-    local K = m.Knob
-    local offX, onX = m.Pad, m.W - K - m.Pad
-    local function rest(on) return UDim2.new(0, on and onX or offX, 0.5, 0) end
-    local edge = stroke(state and theme.AccentLight or theme.Line, 0.65, 1)
-    edge.Name = "Edge"
-    local track = h("Frame", {
-        Name = "Switch", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(o.Inset or 16), 0.5, 0),
-        Size = UDim2.fromOffset(m.W, m.H), BackgroundColor3 = state and theme.Accent or theme.Well, BorderSizePixel = 0,
-        Children = { corner(0, 1), edge },
-    }, parent)
-    local knob = h("Frame", {
-        Name = "Knob", AnchorPoint = Vector2.new(0, 0.5), Position = rest(state),
-        Size = UDim2.fromOffset(K, K), BackgroundColor3 = state and WHITE or theme.Mute, BorderSizePixel = 0,
-        Children = { corner(0, 1) },
-    }, track)
-    local api = { Track = track, Knob = knob, Edge = edge, State = state == true }
-    function api.Press(down)
-        api.Held = down == true
-        if down then
-            Motor.Tween(knob, {
-                Size = UDim2.fromOffset(K + m.Stretch, K), Position = UDim2.new(0, api.State and onX - m.Stretch or offX, 0.5, 0),
+
+function Kit.Switch(Window: any, Parent: Instance, State: any, Options: { [string]: any }?)
+    Options = Options or {}
+    local Palette = Window:Theme()
+    local Match = Options.Compact and Sizes.Compact or Sizes.Normal
+    local Key = Match.Knob
+    local OffX, OnMove = Match.Pad, Match.W - Key - Match.Pad
+    local function Rest(Enabled: boolean?) return UDim2.new(0, Enabled and OnMove or OffX, 0.5, 0) end
+    local Edge = Stroke(State and Palette.AccentLight or Palette.Line, 0.65, 1)
+    Edge.Name = "Edge"
+    local Track = New("Frame", {
+        Name = "Switch", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(Options.Inset or 16), 0.5, 0),
+        Size = UDim2.fromOffset(Match.W, Match.H), BackgroundColor3 = State and Palette.Accent or Palette.Well, BorderSizePixel = 0,
+        Children = { Corner(0, 1), Edge },
+    }, Parent)
+    local Knob = New("Frame", {
+        Name = "Knob", AnchorPoint = Vector2.new(0, 0.5), Position = Rest(State),
+        Size = UDim2.fromOffset(Key, Key), BackgroundColor3 = State and White or Palette.Mute, BorderSizePixel = 0,
+        Children = { Corner(0, 1) },
+    }, Track)
+    local Api = { Track = Track, Knob = Knob, Edge = Edge, State = State == true }
+    function Api.Press(Down: boolean?)
+        Api.Held = Down == true
+        if Down then
+            Motor.Tween(Knob, {
+                Size = UDim2.fromOffset(Key + Match.Stretch, Key), Position = UDim2.new(0, Api.State and OnMove - Match.Stretch or OffX, 0.5, 0),
             }, 0.08, "Quad.Out")
         else
-            Motor.Tween(knob, { Size = UDim2.fromOffset(K, K), Position = rest(api.State) }, 0.12, "Quad.Out")
+            Motor.Tween(Knob, { Size = UDim2.fromOffset(Key, Key), Position = Rest(Api.State) }, 0.12, "Quad.Out")
         end
     end
-    function api.Set(on, animate)
-        local th = Window:Theme()
-        api.State = on == true
-        api.Held = false
-        local fill = api.State and th.Accent or th.Well
-        local rim = api.State and th.AccentLight or th.Line
-        local face = api.State and WHITE or th.Mute
-        if animate == false then
-            Motor.Set(knob, { Position = rest(api.State), Size = UDim2.fromOffset(K, K), BackgroundColor3 = face })
-            Motor.Set(track, { BackgroundColor3 = fill })
-            Motor.Set(edge, { Color = rim })
+    function Api.Set(Enabled: boolean, Animate: boolean)
+        local Colors = Window:Theme()
+        Api.State = Enabled == true
+        Api.Held = false
+        local Fill = Api.State and Colors.Accent or Colors.Well
+        local Rim = Api.State and Colors.AccentLight or Colors.Line
+        local Face = Api.State and White or Colors.Mute
+        if Animate == false then
+            Motor.Set(Knob, { Position = Rest(Api.State), Size = UDim2.fromOffset(Key, Key), BackgroundColor3 = Face })
+            Motor.Set(Track, { BackgroundColor3 = Fill })
+            Motor.Set(Edge, { Color = Rim })
         else
-            Motor.Tween(knob, { Position = rest(api.State), Size = UDim2.fromOffset(K, K) }, 0.26, "Back.Out")
-            Motor.Tween(knob, { BackgroundColor3 = face }, 0.18, "Quad.Out")
-            Motor.Tween(track, { BackgroundColor3 = fill }, 0.18, "Quad.Out")
-            Motor.Tween(edge, { Color = rim }, 0.18, "Quad.Out")
+            Motor.Tween(Knob, { Position = Rest(Api.State), Size = UDim2.fromOffset(Key, Key) }, 0.26, "Back.Out")
+            Motor.Tween(Knob, { BackgroundColor3 = Face }, 0.18, "Quad.Out")
+            Motor.Tween(Track, { BackgroundColor3 = Fill }, 0.18, "Quad.Out")
+            Motor.Tween(Edge, { Color = Rim }, 0.18, "Quad.Out")
         end
     end
-    return api
+    return Api
 end
-function Kit.releaseOnLift(Window, api, input)
-    local held = Window.HeldPresses
-    if not held then
-        held = {}
-        Window.HeldPresses = held
-        local function release(inputEnded)
-            for pressed, startInput in pairs(held) do
-                local mouseRelease = startInput and startInput.UserInputType == Enum.UserInputType.MouseButton1
-                    and inputEnded.UserInputType == Enum.UserInputType.MouseButton1
-                local touchRelease = startInput and startInput.UserInputType == Enum.UserInputType.Touch
-                    and inputEnded.UserInputType == Enum.UserInputType.Touch
-                    and inputEnded.TouchId == startInput.TouchId
-                if inputEnded == startInput or mouseRelease or touchRelease then
-                    held[pressed] = nil
-                    if pressed.Held then pressed.Press(false) end
+
+function Kit.ReleaseOnLift(Window: any, Api: any, Input: any)
+    local Held = Window.HeldPresses
+    if not Held then
+        Held = {}
+        Window.HeldPresses = Held
+        local function Release(InputEnded: boolean)
+            for k, v in pairs(Held) do
+                local MouseRelease = v and v.UserInputType == Enum.UserInputType.MouseButton1
+                    and InputEnded.UserInputType == Enum.UserInputType.MouseButton1
+                local TouchRelease = v and v.UserInputType == Enum.UserInputType.Touch
+                    and InputEnded.UserInputType == Enum.UserInputType.Touch
+                    and InputEnded.TouchId == v.TouchId
+                if InputEnded == v or MouseRelease or TouchRelease then
+                    Held[k] = nil
+                    if k.Held then k.Press(false) end
                 end
             end
         end
-        Window:Bind(UIS.InputEnded, release)
-        Window:Bind(UIS.TouchEnded, release)
+        Window:Bind(Services.UserInputService.InputEnded, Release)
+        Window:Bind(Services.UserInputService.TouchEnded, Release)
     end
-    held[api] = input or true
+    Held[Api] = Input or true
 end
-function Kit.toggleRow(Window, parent, o)
-    local desc = type(o.Description) == "string" and o.Description ~= "" and o.Description or nil
-    local icon = type(o.Icon) == "string" and o.Icon ~= "" and o.Icon or nil
-    local height = o.Height or (icon and 58 or 48)
-    local frame, card = Kit.card(Window, parent, {
-        Button = true, Name = o.Name or "Toggle", Height = height, Auto = desc ~= nil,
-        Order = o.Order, Role = o.Role, Radius = o.Radius, Visible = o.Visible, Size = o.Size, Position = o.Position,
+
+function Kit.ToggleRow(Window: any, Parent: Instance, Options: any)
+    local Description = type(Options.Description) == "string" and Options.Description ~= "" and Options.Description or nil
+    local Icon = type(Options.Icon) == "string" and Options.Icon ~= "" and Options.Icon or nil
+    local Height = Options.Height or (Icon and 58 or 48)
+    local Frame, Card = Kit.Card(Window, Parent, {
+        Button = true, Name = Options.Name or "Toggle", Height = Height, Auto = Description ~= nil,
+        Order = Options.Order, Role = Options.Role, Radius = Options.Radius, Visible = Options.Visible, Size = Options.Size, Position = Options.Position,
     })
-    local left = 16
-    if icon then
-        Kit.iconTile(Window, frame, icon, 36, { Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
-        left = 62
+    local Left = 16
+    if Icon then
+        Kit.IconTile(Window, Frame, Icon, 36, { Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
+        Left = 62
     end
-    local _, titleLabel, descLabel = Kit.cardText(Window, frame, o.Title, desc, { Left = left, Right = o.TextRight or 84, Style = o.Style })
-    local sw = Kit.switch(Window, frame, o.State == true, { Inset = o.Inset, Compact = height < 40 })
-    local function paintTitle(on, animate)
-        local goal = { TextColor3 = on and Window:Theme().Text or Window:Theme().SubText }
-        if animate == false then Motor.Set(titleLabel, goal) else Motor.Tween(titleLabel, goal, 0.18, "Quad.Out") end
+    local _, TitleLabel, DescriptionLabel = Kit.CardText(Window, Frame, Options.Title, Description, { Left = Left, Right = Options.TextRight or 84, Style = Options.Style })
+    local Sw = Kit.Switch(Window, Frame, Options.State == true, { Inset = Options.Inset, Compact = Height < 40 })
+    local function PaintTitle(Enabled: boolean?, Animate: boolean)
+        local Goal = { TextColor3 = Enabled and Window:Theme().Text or Window:Theme().SubText }
+        if Animate == false then Motor.Set(TitleLabel, Goal) else Motor.Tween(TitleLabel, Goal, 0.18, "Quad.Out") end
     end
-    paintTitle(sw.State, false)
-    local setSwitch = sw.Set
-    function sw.Set(on, animate)
-        setSwitch(on, animate)
-        paintTitle(sw.State, animate)
+    PaintTitle(Sw.State, false)
+    local SetSwitch = Sw.Set
+    function Sw.Set(Enabled: boolean, Animate: boolean)
+        SetSwitch(Enabled, Animate)
+        PaintTitle(Sw.State, Animate)
     end
-    Kit.ripple(frame)
-    frame.InputBegan:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        sw.Press(true)
-        Kit.releaseOnLift(Window, sw, input)
+    Kit.Ripple(Frame)
+    Frame.InputBegan:Connect(function(Input: InputObject)
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then return end
+        Sw.Press(true)
+        Kit.ReleaseOnLift(Window, Sw, Input)
     end)
-    frame.MouseLeave:Connect(function() if sw.Held then sw.Press(false) end end)
-    local row = { Frame = frame, Card = card, Switch = sw, Title = titleLabel, Desc = descLabel }
-    function row.SetEnabled(enabled, animate)
-        local a = enabled and 0 or 0.5
-        local function go(inst, goal)
-            if animate == false then Motor.Set(inst, goal) else Motor.Tween(inst, goal, 0.2, "Quad.Out") end
+    Frame.MouseLeave:Connect(function() if Sw.Held then Sw.Press(false) end end)
+    local Row = { Frame = Frame, Card = Card, Switch = Sw, Title = TitleLabel, Desc = DescriptionLabel }
+    function Row.SetEnabled(Enabled: any, Animate: boolean)
+        local First = Enabled and 0 or 0.5
+        local function Go(Object: Instance, Goal: any)
+            if Animate == false then Motor.Set(Object, Goal) else Motor.Tween(Object, Goal, 0.2, "Quad.Out") end
         end
-        go(titleLabel, { TextTransparency = a })
-        if descLabel then go(descLabel, { TextTransparency = a }) end
-        go(sw.Track, { BackgroundTransparency = a })
-        go(sw.Knob, { BackgroundTransparency = a })
-        go(sw.Edge, { Transparency = a })
+        Go(TitleLabel, { TextTransparency = First })
+        if DescriptionLabel then Go(DescriptionLabel, { TextTransparency = First }) end
+        Go(Sw.Track, { BackgroundTransparency = First })
+        Go(Sw.Knob, { BackgroundTransparency = First })
+        Go(Sw.Edge, { Transparency = First })
     end
-    return row
+    return Row
 end
-function Kit.slider(Window, parent, o)
-    local theme = Window:Theme()
-    local frame, card = Kit.card(Window, parent, { Name = o.Name or "Slider", Height = 80, Order = o.Order })
-    local title = Kit.text(Window, o.Title, "Head", {
-        Name = "Title", Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -108, 0, 24), Truncate = true, ZIndex = 3, Parent = frame,
+
+function Kit:BuildSlider(Window: any, Parent: Instance, Options: { [string]: any })
+    local Palette = Window:Theme()
+    local Frame, Card = Kit.Card(Window, Parent, { Name = Options.Name or "Slider", Height = 80, Order = Options.Order })
+    local Title = Kit.Text(Window, Options.Title, "Head", {
+        Name = "Title", Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -108, 0, 24), Truncate = true, ZIndex = 3, Parent = Frame,
     })
-    local valueBox = h("Frame", {
-        Name = "ValueBox", BackgroundColor3 = theme.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
+    local ValueBox = New("Frame", {
+        Name = "ValueBox", BackgroundColor3 = Palette.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -16, 0, 10), Size = UDim2.fromOffset(60, 28), ZIndex = 3,
-        Children = { corner(9), stroke(theme.Line, 0.5, 1) },
-    }, frame)
-    local value = h("TextBox", {
+        Children = { Corner(9), Stroke(Palette.Line, 0.5, 1) },
+    }, Frame)
+    local Value = New("TextBox", {
         Name = "Value", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(4, 0),
-        Font = Enum.Font.GothamBold, Text = o.Text or "", TextSize = 14, TextColor3 = theme.AccentLight,
+        Font = Enum.Font.GothamBold, Text = Options.Text or "", TextSize = 14, TextColor3 = Palette.AccentLight,
         TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
-        ClearTextOnFocus = false, TextEditable = o.Editable ~= false, ZIndex = 4,
-    }, valueBox)
-    local rim = stroke(theme.Line, 0.5, 1)
-    rim.Name = "Edge"
-    local track = h("Frame", {
-        Name = "Track", BackgroundColor3 = theme.Well, BorderSizePixel = 0, Position = UDim2.fromOffset(16, 51),
-        Size = UDim2.new(1, -32, 0, 14), ZIndex = 2, Children = { corner(0, 1), rim },
-    }, frame)
-    local ratio = math.clamp(o.Ratio or 0, 0, 1)
-    local fill = h("Frame", {
-        Name = "Fill", BorderSizePixel = 0, Size = UDim2.new(ratio, 0, 1, 0), ZIndex = 3, Children = { corner(0, 1) },
-    }, track)
-    Kit.tone(fill, theme.AccentDark, theme.Accent, 0)
-    local thumb = h("Frame", {
-        Name = "Thumb", BackgroundColor3 = theme.AccentLight, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(ratio, 0, 0.5, 0), Size = UDim2.fromOffset(22, 22), ZIndex = 5, Children = { corner(0, 1) },
-    }, track)
-    local face = h("Frame", {
-        Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), ZIndex = 6, Children = { corner(0, 1) },
-    }, thumb)
-    h("Frame", {
-        Name = "Dot", BackgroundColor3 = theme.AccentLight, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(7, 7), ZIndex = 7, Children = { corner(0, 1) },
-    }, face)
-    local hit = h("TextButton", {
+        ClearTextOnFocus = false, TextEditable = Options.Editable ~= false, ZIndex = 4,
+    }, ValueBox)
+    local Rim = Stroke(Palette.Line, 0.5, 1)
+    Rim.Name = "Edge"
+    local Track = New("Frame", {
+        Name = "Track", BackgroundColor3 = Palette.Well, BorderSizePixel = 0, Position = UDim2.fromOffset(16, 51),
+        Size = UDim2.new(1, -32, 0, 14), ZIndex = 2, Children = { Corner(0, 1), Rim },
+    }, Frame)
+    local Ratio = math.clamp(Options.Ratio or 0, 0, 1)
+    local Fill = New("Frame", {
+        Name = "Fill", BorderSizePixel = 0, Size = UDim2.new(Ratio, 0, 1, 0), ZIndex = 3, Children = { Corner(0, 1) },
+    }, Track)
+    Kit.Tone(Fill, Palette.AccentDark, Palette.Accent, 0)
+    local Thumb = New("Frame", {
+        Name = "Thumb", BackgroundColor3 = Palette.AccentLight, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(Ratio, 0, 0.5, 0), Size = UDim2.fromOffset(22, 22), ZIndex = 5, Children = { Corner(0, 1) },
+    }, Track)
+    local Face = New("Frame", {
+        Name = "Face", BackgroundColor3 = White, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), ZIndex = 6, Children = { Corner(0, 1) },
+    }, Thumb)
+    New("Frame", {
+        Name = "Dot", BackgroundColor3 = Palette.AccentLight, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(7, 7), ZIndex = 7, Children = { Corner(0, 1) },
+    }, Face)
+    local Hit = New("TextButton", {
         Name = "HitArea", BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
         Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 42), ZIndex = 6,
-    }, frame)
-    local api = { Frame = frame, Card = card, Title = title, ValueBox = valueBox, Value = value, Track = track, Fill = fill, Thumb = thumb, Hit = hit }
-    local lastValuePulse, valueTiltDirection = 0, 1
-    function api.SetValueText(text, animate)
-        text = tostring(text or "")
-        if value.Text == text then return end
-        value.Text = text
-        if animate then
-            local now = os.clock()
-            if now - lastValuePulse >= 0.075 then
-                lastValuePulse = now
-                Motor.CancelAll(value)
-                value.TextSize = 17
-                value.Rotation = valueTiltDirection * 12
-                valueTiltDirection = -valueTiltDirection
-                Motor.Tween(value, { TextSize = 14, Rotation = 0 }, 0.14, "Quad.Out")
+    }, Frame)
+    local Api = { Frame = Frame, Card = Card, Title = Title, ValueBox = ValueBox, Value = Value, Track = Track, Fill = Fill, Thumb = Thumb, Hit = Hit }
+    local LastValuePulse, ValueTiltDirection = 0, 1
+    function Api.SetValueText(Text: any, Animate: boolean?)
+        Text = tostring(Text or "")
+        if Value.Text == Text then return end
+        Value.Text = Text
+        if Animate then
+            local Now = os.clock()
+            if Now - LastValuePulse >= 0.075 then
+                LastValuePulse = Now
+                Motor.CancelAll(Value)
+                Value.TextSize = 17
+                Value.Rotation = ValueTiltDirection * 12
+                ValueTiltDirection = -ValueTiltDirection
+                Motor.Tween(Value, { TextSize = 14, Rotation = 0 }, 0.14, "Quad.Out")
             end
         end
     end
-    function api.Show(r, animate)
-        r = math.clamp(r, 0, 1)
-        if animate then
-            Motor.Tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.18, "Quint.Out")
-            Motor.Tween(thumb, { Position = UDim2.new(r, 0, 0.5, 0) }, 0.18, "Quint.Out")
+    function Api.Show(Red: any, Animate: boolean?)
+        Red = math.clamp(Red, 0, 1)
+        if Animate then
+            Motor.Tween(Fill, { Size = UDim2.new(Red, 0, 1, 0) }, 0.18, "Quint.Out")
+            Motor.Tween(Thumb, { Position = UDim2.new(Red, 0, 0.5, 0) }, 0.18, "Quint.Out")
         else
-            Motor.Set(fill, { Size = UDim2.new(r, 0, 1, 0) })
-            Motor.Set(thumb, { Position = UDim2.new(r, 0, 0.5, 0) })
+            Motor.Set(Fill, { Size = UDim2.new(Red, 0, 1, 0) })
+            Motor.Set(Thumb, { Position = UDim2.new(Red, 0, 0.5, 0) })
         end
     end
-    function api.Press(down)
-        Motor.Tween(thumb, { Size = down and UDim2.fromOffset(26, 26) or UDim2.fromOffset(22, 22) }, down and 0.14 or 0.18, down and "Back.Out" or "Quad.Out")
+    function Api.Press(Down: boolean?)
+        Motor.Tween(Thumb, { Size = Down and UDim2.fromOffset(26, 26) or UDim2.fromOffset(22, 22) }, Down and 0.14 or 0.18, Down and "Back.Out" or "Quad.Out")
     end
-    function api.RatioAt(x)
-        return math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+    function Api.RatioAt(X: any)
+        return math.clamp((X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1), 0, 1)
     end
-    local onInput = o.OnInput or function() end
-    local activeInput, releaseScroll
-    local function finish(input)
-        if not activeInput then return end
-        local isMouseRelease = activeInput.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseButton1
-        local isTouchRelease = activeInput.UserInputType == Enum.UserInputType.Touch
-            and input.UserInputType == Enum.UserInputType.Touch
-        if input ~= activeInput and not isMouseRelease and not isTouchRelease then return end
-        activeInput = nil
-        if Window.ActiveSlider == api then Window.ActiveSlider = nil end
-        if releaseScroll then releaseScroll() end
-        releaseScroll = nil
-        api.Press(false)
-        local finalX = input.Position.X
-        if isMouseRelease then
-            local ok, mouse = pcall(function() return UIS:GetMouseLocation() end)
-            if ok and mouse then finalX = mouse.X end
+    return Hit, Api
+end
+
+function Kit:BindSlider(Window: any, Options: { [string]: any }, Hit: any, Api: any)
+    local OnInput = Options.OnInput or function() end
+    local ActiveInput, ReleaseScroll
+    local function Finish(Input: any)
+        if not ActiveInput then return end
+        local IsMouseRelease = ActiveInput.UserInputType == Enum.UserInputType.MouseButton1
+            and Input.UserInputType == Enum.UserInputType.MouseButton1
+        local IsTouchRelease = ActiveInput.UserInputType == Enum.UserInputType.Touch
+            and Input.UserInputType == Enum.UserInputType.Touch
+        if Input ~= ActiveInput and not IsMouseRelease and not IsTouchRelease then return end
+        ActiveInput = nil
+        if Window.ActiveSlider == Api then Window.ActiveSlider = nil end
+        if ReleaseScroll then ReleaseScroll() end
+        ReleaseScroll = nil
+        Api.Press(false)
+        local FinalX = Input.Position.X
+        if IsMouseRelease then
+            local Passed, Mouse = pcall(function() return Services.UserInputService:GetMouseLocation() end)
+            if Passed and Mouse then FinalX = Mouse.X end
         end
-        onInput(api.RatioAt(finalX), true)
+        OnInput(Api.RatioAt(FinalX), true)
     end
-    local function begin(input)
-        if activeInput ~= nil or (Window.ActiveSlider and Window.ActiveSlider ~= api) then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        activeInput = input
-        Window.ActiveSlider = api
-        releaseScroll = Kit.holdScroll(hit)
-        api.Press(true)
-        onInput(api.RatioAt(input.Position.X), false)
+    local function Begin(Input: any)
+        if ActiveInput ~= nil or (Window.ActiveSlider and Window.ActiveSlider ~= Api) then return end
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then return end
+        ActiveInput = Input
+        Window.ActiveSlider = Api
+        ReleaseScroll = Kit.HoldScroll(Hit)
+        Api.Press(true)
+        OnInput(Api.RatioAt(Input.Position.X), false)
     end
-    hit.InputBegan:Connect(begin)
-    function api.Drag(input)
-        if input == activeInput or (activeInput.UserInputType == Enum.UserInputType.MouseButton1
-            and input.UserInputType == Enum.UserInputType.MouseMovement) then
-            onInput(api.RatioAt(input.Position.X), false)
+    Hit.InputBegan:Connect(Begin)
+    function Api.Drag(Input: any)
+        if Input == ActiveInput or (ActiveInput.UserInputType == Enum.UserInputType.MouseButton1
+            and Input.UserInputType == Enum.UserInputType.MouseMovement) then
+            OnInput(Api.RatioAt(Input.Position.X), false)
         end
     end
-    api.Finish = finish
+    Api.Finish = Finish
     if not Window.SliderBound then
         Window.SliderBound = true
-        Window:Bind(UIS.InputChanged, function(input)
-            if Window.ActiveSlider then Window.ActiveSlider.Drag(input) end
+        Window:Bind(Services.UserInputService.InputChanged, function(Input: InputObject)
+            if Window.ActiveSlider then Window.ActiveSlider.Drag(Input) end
         end)
-        Window:Bind(UIS.InputEnded, function(input)
-            if Window.ActiveSlider then Window.ActiveSlider.Finish(input) end
+        Window:Bind(Services.UserInputService.InputEnded, function(Input: InputObject)
+            if Window.ActiveSlider then Window.ActiveSlider.Finish(Input) end
         end)
     end
-    return api
 end
-local ACTION = {
+
+function Kit.Slider(Window: any, Parent: Instance, Options: { [string]: any })
+    local Hit, Api = Kit:BuildSlider(Window, Parent, Options)
+    Kit:BindSlider(Window, Options, Hit, Api)
+    return Api
+end
+
+local Action = {
     Soft = { Fill = "Tile", Edge = "Line", Text = "AccentLight" },
     Strong = { Fill = "AccentDeep", Edge = "Accent", Text = "Text" },
 }
-function Kit.actionButton(Window, parent, text, o)
-    o = o or {}
-    local v = ACTION[o.Variant or "Soft"]
-    local theme = Window:Theme()
-    local edge = stroke(theme[v.Edge], 0.6, 1)
-    edge.Name = "Edge"
-    local pad = o.PadX or 16
-    local btn = h("TextButton", {
-        Name = o.Name or "Action", BackgroundColor3 = theme[v.Fill], BorderSizePixel = 0, AutoButtonColor = false, Text = text,
-        Font = Enum.Font.GothamBold, TextSize = o.TextSize or 14, TextColor3 = theme[v.Text], LayoutOrder = o.Order or 0,
-        Size = UDim2.fromOffset(o.Width or 0, o.Height or 30), AutomaticSize = o.Width and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
-        ZIndex = o.ZIndex or 5, Children = { corner(o.Radius or 10), edge, h("UIPadding", { PaddingLeft = UDim.new(0, pad), PaddingRight = UDim.new(0, pad) }) },
-    }, parent)
-    if Window.TRegister then Window.TRegister(btn, text) end
-    return btn, edge
+
+function Kit.ActionButton(Window: any, Parent: Instance, Text: string, Options: { [string]: any }?)
+    Options = Options or {}
+    local Value = Action[Options.Variant or "Soft"]
+    local Palette = Window:Theme()
+    local Edge = Stroke(Palette[Value.Edge], 0.6, 1)
+    Edge.Name = "Edge"
+    local Pad = Options.PadX or 16
+    local Button = New("TextButton", {
+        Name = Options.Name or "Action", BackgroundColor3 = Palette[Value.Fill], BorderSizePixel = 0, AutoButtonColor = false, Text = Text,
+        Font = Enum.Font.GothamBold, TextSize = Options.TextSize or 14, TextColor3 = Palette[Value.Text], LayoutOrder = Options.Order or 0,
+        Size = UDim2.fromOffset(Options.Width or 0, Options.Height or 30), AutomaticSize = Options.Width and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
+        ZIndex = Options.ZIndex or 5, Children = { Corner(Options.Radius or 10), Edge, New("UIPadding", { PaddingLeft = UDim.new(0, Pad), PaddingRight = UDim.new(0, Pad) }) },
+    }, Parent)
+    if Window.TRegister then Window.TRegister(Button, Text) end
+    return Button, Edge
 end
+
 return Kit

@@ -1,167 +1,171 @@
 local Library = ...
 local Helpers = Library.Helpers
-local h = Helpers.h
+
+local New = Helpers.New
 local VirtualList = {}
-local function viewportHeight(sf)
-    local layout = sf:FindFirstChildOfClass("UIListLayout")
-    local pad = 0
-    if layout then
-        pad = layout.Padding.Offset * 2
-        if layout.Padding.Scale > 0 then pad = pad + layout.Padding.Scale * sf.AbsoluteSize.Y end
+
+local function ViewportHeight(Scroll: any)
+    local Layout = Scroll:FindFirstChildOfClass("UIListLayout")
+    local Pad = 0
+    if Layout then
+        Pad = Layout.Padding.Offset * 2
+        if Layout.Padding.Scale > 0 then Pad += Layout.Padding.Scale * Scroll.AbsoluteSize.Y end
     end
-    for _, child in ipairs(sf:GetChildren()) do
-        if child:IsA("UIPadding") then
-            pad = pad + child.PaddingTop.Offset + child.PaddingBottom.Offset
+    for _, v in ipairs(Scroll:GetChildren()) do
+        if v:IsA("UIPadding") then
+            Pad = Pad + v.PaddingTop.Offset + v.PaddingBottom.Offset
         end
     end
-    local scale = 1
-    local node = sf
-    while node do
-        local ui = node:FindFirstChildOfClass("UIScale")
-        if ui and ui.Scale > 0 then scale = scale * ui.Scale end
-        node = node.Parent
+    local Scale = 1
+    local Node = Scroll
+    while Node do
+        local Interface = Node:FindFirstChildOfClass("UIScale")
+        if Interface and Interface.Scale > 0 then Scale *= Interface.Scale end
+        Node = Node.Parent
     end
-    return math.max(sf.AbsoluteSize.Y - pad, 0) / math.max(scale, 0.01)
+    return math.max(Scroll.AbsoluteSize.Y - Pad, 0) / math.max(Scale, 0.01)
 end
-function VirtualList.new(sf, o)
-    o = o or {}
-    local itemH = math.max(tonumber(o.ItemHeight) or 38, 1)
-    local gap = math.max(tonumber(o.Gap) or 0, 0)
-    local overscan = math.max(tonumber(o.Overscan) or 2, 1)
-    local items, count = {}, 0
-    local mounted, pool = {}, {}
-    local padTop, padBottom = 0, 0
-    local queued = false
-    local handle = { OnMount = function() end }
-    local padding
-    for _, child in ipairs(sf:GetChildren()) do
-        if child:IsA("UIPadding") then padding = child break end
+
+function VirtualList.new(Scroll: any, Options: any)
+    Options = Options or {}
+    local ItemHeight = math.max(tonumber(Options.ItemHeight) or 38, 1)
+    local Gap = math.max(tonumber(Options.Gap) or 0, 0)
+    local Overscan = math.max(tonumber(Options.Overscan) or 2, 1)
+    local Items, Count = {}, 0
+    local Mounted, Pool = {}, {}
+    local PadTop, PadBottom = 0, 0
+    local Queued = false
+    local Handle = { OnMount = function() end }
+    local Padding
+    for _, v in ipairs(Scroll:GetChildren()) do
+        if v:IsA("UIPadding") then Padding = v break end
     end
-    if padding then
-        padTop = padding.PaddingTop.Offset
-        padBottom = padding.PaddingBottom.Offset
-        padding.PaddingTop = UDim.new(0, 0)
-        padding.PaddingBottom = UDim.new(0, 0)
+    if Padding then
+        PadTop = Padding.PaddingTop.Offset
+        PadBottom = Padding.PaddingBottom.Offset
+        Padding.PaddingTop = UDim.new(0, 0)
+        Padding.PaddingBottom = UDim.new(0, 0)
     end
-    local function contentHeight()
-        if count <= 0 then return 0 end
-        return padTop + count * itemH + math.max(count - 1, 0) * gap + padBottom
+    local function ContentHeight()
+        if Count <= 0 then return 0 end
+        return PadTop + Count * ItemHeight + math.max(Count - 1, 0) * Gap + PadBottom
     end
-    local function release(view)
-        view.Host.Visible = false
-        view.Host.LayoutOrder = 0
-        view.Item = nil
-        view.Key = nil
-        view.Index = nil
-        table.insert(pool, view)
+    local function Release(View: any)
+        View.Host.Visible = false
+        View.Host.LayoutOrder = 0
+        View.Item = nil
+        View.Key = nil
+        View.Index = nil
+        table.insert(Pool, View)
     end
-    local function create()
-        local host = h("Frame", {
+    local function Create()
+        local Host = New("Frame", {
             Name = "VRow", BackgroundTransparency = 1, BorderSizePixel = 0,
-            Size = UDim2.new(1, 0, 0, itemH), Visible = false, ZIndex = 3,
-        }, sf)
-        host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-            local want = host.AbsoluteSize.Y
-            if want > 1 and math.abs(want - itemH) > 0.5 then itemH = want end
+            Size = UDim2.new(1, 0, 0, ItemHeight), Visible = false, ZIndex = 3,
+        }, Scroll)
+        Host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            local Want = Host.AbsoluteSize.Y
+            if Want > 1 and math.abs(Want - ItemHeight) > 0.5 then ItemHeight = Want end
         end)
-        return { Host = host }
+        return { Host = Host }
     end
-    local function mount(view, index)
-        local item = items[index]
-        view.Item = item
-        view.Key = item
-        view.Index = index
-        view.Host.LayoutOrder = index
-        view.Host.Visible = true
-        pcall(o.Render, item, view.Host, index)
-        pcall(handle.OnMount, item, view.Host, index)
+    local function Mount(View: any, Index: number)
+        local Item = Items[Index]
+        View.Item = Item
+        View.Key = Item
+        View.Index = Index
+        View.Host.LayoutOrder = Index
+        View.Host.Visible = true
+        pcall(Options.Render, Item, View.Host, Index)
+        pcall(Handle.OnMount, Item, View.Host, Index)
     end
-    local function sync()
-        if count <= 0 then
-            for _, view in ipairs(mounted) do release(view) end
-            mounted = {}
-            sf.CanvasSize = UDim2.new()
+    local function Sync()
+        if Count <= 0 then
+            for _, v in ipairs(Mounted) do Release(v) end
+            Mounted = {}
+            Scroll.CanvasSize = UDim2.new()
             return
         end
-        local viewH = viewportHeight(sf)
-        if viewH < itemH then viewH = itemH * 4 end
-        local maxScroll = math.max(contentHeight() - viewH, 0)
-        local top = math.clamp(sf.CanvasPosition.Y, 0, maxScroll)
-        local pitch = itemH + gap
-        local first = math.floor(math.max(top - padTop, 0) / pitch) - overscan
-        local last = math.ceil((math.max(top - padTop, 0) + viewH) / pitch) + overscan
-        first = math.clamp(first, 1, count)
-        last = math.clamp(last, first, count)
-        local lookup = {}
-        for _, view in ipairs(mounted) do lookup[view.Key] = view end
-        local nextMounted = {}
-        for index = first, last do
-            local key = items[index]
-            local view = lookup[key]
-            if view then
-                lookup[key] = nil
-                if view.Index ~= index then
-                    view.Index = index
-                    view.Host.LayoutOrder = index
-                    pcall(handle.OnMount, key, view.Host, index)
+        local ViewHeight = ViewportHeight(Scroll)
+        if ViewHeight < ItemHeight then ViewHeight = ItemHeight * 4 end
+        local MaxScroll = math.max(ContentHeight() - ViewHeight, 0)
+        local Top = math.clamp(Scroll.CanvasPosition.Y, 0, MaxScroll)
+        local Pitch = ItemHeight + Gap
+        local First = math.floor(math.max(Top - PadTop, 0) / Pitch) - Overscan
+        local Last = math.ceil((math.max(Top - PadTop, 0) + ViewHeight) / Pitch) + Overscan
+        First = math.clamp(First, 1, Count)
+        Last = math.clamp(Last, First, Count)
+        local Lookup = {}
+        for _, v in ipairs(Mounted) do Lookup[v.Key] = v end
+        local NextMounted = {}
+        for i = First, Last do
+            local Key = Items[i]
+            local View = Lookup[Key]
+            if View then
+                Lookup[Key] = nil
+                if View.Index ~= i then
+                    View.Index = i
+                    View.Host.LayoutOrder = i
+                    pcall(Handle.OnMount, Key, View.Host, i)
                 end
             else
-                view = table.remove(pool) or create()
-                mount(view, index)
+                View = table.remove(Pool) or Create()
+                Mount(View, i)
             end
-            nextMounted[#nextMounted + 1] = view
+            NextMounted[#NextMounted + 1] = View
         end
-        for _, leftover in pairs(lookup) do release(leftover) end
-        mounted = nextMounted
-        sf.CanvasSize = UDim2.fromOffset(0, contentHeight())
+        for _, v in pairs(Lookup) do Release(v) end
+        Mounted = NextMounted
+        Scroll.CanvasSize = UDim2.fromOffset(0, ContentHeight())
     end
-    local function requestSync()
-        if queued then return end
-        queued = true
+    local function RequestSync()
+        if Queued then return end
+        Queued = true
         task.defer(function()
-            queued = false
-            sync()
+            Queued = false
+            Sync()
         end)
     end
-    sf:GetPropertyChangedSignal("CanvasPosition"):Connect(requestSync)
-    sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSync)
-    function handle.SetItems(list)
-        items = list or {}
-        count = #items
-        for _, view in ipairs(mounted) do release(view) end
-        mounted = {}
-        sync()
+    Scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(RequestSync)
+    Scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(RequestSync)
+    function Handle.SetItems(List: any)
+        Items = List or {}
+        Count = #Items
+        for _, v in ipairs(Mounted) do Release(v) end
+        Mounted = {}
+        Sync()
         task.defer(function()
-            if #mounted == 0 or count > 0 then requestSync() end
+            if #Mounted == 0 or Count > 0 then RequestSync() end
         end)
     end
-    function handle.Refresh()
-        for _, view in ipairs(mounted) do
-            if view.Item ~= nil then pcall(o.Render, view.Item, view.Host, view.Index) end
+    function Handle.Refresh()
+        for _, v in ipairs(Mounted) do
+            if v.Item ~= nil then pcall(Options.Render, v.Item, v.Host, v.Index) end
         end
     end
-    function handle.ScrollToIndex(index, center)
-        if count <= 0 then return end
-        index = math.clamp(tonumber(index) or 1, 1, count)
-        local viewH = viewportHeight(sf)
-        local rowTop = padTop + (index - 1) * (itemH + gap)
-        local target = center and (rowTop - (viewH - itemH) / 2) or rowTop
-        local maxScroll = math.max(contentHeight() - viewH, 0)
-        sf.CanvasPosition = Vector2.new(0, math.clamp(target, 0, maxScroll))
-        requestSync()
+    function Handle.ScrollToIndex(Index: any, Center: any)
+        if Count <= 0 then return end
+        Index = math.clamp(tonumber(Index) or 1, 1, Count)
+        local ViewHeight = ViewportHeight(Scroll)
+        local RowTop = PadTop + (Index - 1) * (ItemHeight + Gap)
+        local Target = Center and (RowTop - (ViewHeight - ItemHeight) / 2) or RowTop
+        local MaxScroll = math.max(ContentHeight() - ViewHeight, 0)
+        Scroll.CanvasPosition = Vector2.new(0, math.clamp(Target, 0, MaxScroll))
+        RequestSync()
     end
-    function handle.Count() return count end
-    function handle.ItemHeight() return itemH end
-    function handle.Destroy()
-        for _, view in ipairs(mounted) do
-            if view.Host.Parent then view.Host:Destroy() end
+    function Handle.Count() return Count end
+    function Handle.ItemHeight() return ItemHeight end
+    function Handle.Destroy()
+        for _, v in ipairs(Mounted) do
+            if v.Host.Parent then v.Host:Destroy() end
         end
-        for _, view in ipairs(pool) do
-            if view.Host.Parent then view.Host:Destroy() end
+        for _, v in ipairs(Pool) do
+            if v.Host.Parent then v.Host:Destroy() end
         end
-        mounted, pool = {}, {}
-        sf:Destroy()
+        Mounted, Pool = {}, {}
+        Scroll:Destroy()
     end
-    return handle
+    return Handle
 end
+
 return VirtualList

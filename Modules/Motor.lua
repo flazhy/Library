@@ -1,4 +1,6 @@
-local RunService = game:GetService("RunService")
+local Library = ...
+local Services = Library.Services
+
 local OkService, TweenService = pcall(game.GetService, game, "TweenService")
 local Motor = {}
 Motor.Speed = 1
@@ -6,171 +8,196 @@ Motor.Lite = false
 Motor.Native = OkService and TweenService ~= nil
 Motor.__index = Motor
 local Easing = {}
-Easing.Linear = function(t) return t end
-local function family(inFn, outFn, inOutFn)
-    return { In = inFn, Out = outFn, InOut = inOutFn }
+Easing.Linear = function(Table: number) return Table end
+
+local function Family(InCallback: (...any) -> ...any, OutCallback: (...any) -> ...any, InOutCallback: (...any) -> ...any)
+    return { In = InCallback, Out = OutCallback, InOut = InOutCallback }
 end
-Easing.Quad = family(
-    function(t) return t * t end,
-    function(t) return 1 - (1 - t) * (1 - t) end,
-    function(t) return t < 0.5 and 2 * t * t or 1 - ((-2 * t + 2) ^ 2) / 2 end
+
+Easing.Quad = Family(
+    function(Table: number) return Table * Table end,
+    function(Table: number) return 1 - (1 - Table) * (1 - Table) end,
+    function(Table: number?) return Table < 0.5 and 2 * Table * Table or 1 - ((-2 * Table + 2) ^ 2) / 2 end
 )
-Easing.Cubic = family(
-    function(t) return t ^ 3 end,
-    function(t) return 1 - (1 - t) ^ 3 end,
-    function(t) return t < 0.5 and 4 * t ^ 3 or 1 - ((-2 * t + 2) ^ 3) / 2 end
+
+Easing.Cubic = Family(
+    function(Table: number) return Table ^ 3 end,
+    function(Table: number) return 1 - (1 - Table) ^ 3 end,
+    function(Table: number) return Table < 0.5 and 4 * Table ^ 3 or 1 - ((-2 * Table + 2) ^ 3) / 2 end
 )
-Easing.Quart = family(
-    function(t) return t ^ 4 end,
-    function(t) return 1 - (1 - t) ^ 4 end,
-    function(t) return t < 0.5 and 8 * t ^ 4 or 1 - ((-2 * t + 2) ^ 4) / 2 end
+
+Easing.Quart = Family(
+    function(Table: number) return Table ^ 4 end,
+    function(Table: number) return 1 - (1 - Table) ^ 4 end,
+    function(Table: number) return Table < 0.5 and 8 * Table ^ 4 or 1 - ((-2 * Table + 2) ^ 4) / 2 end
 )
-Easing.Quint = family(
-    function(t) return t ^ 5 end,
-    function(t) return 1 - (1 - t) ^ 5 end,
-    function(t) return t < 0.5 and 16 * t ^ 5 or 1 - ((-2 * t + 2) ^ 5) / 2 end
+
+Easing.Quint = Family(
+    function(Table: number) return Table ^ 5 end,
+    function(Table: number) return 1 - (1 - Table) ^ 5 end,
+    function(Table: number) return Table < 0.5 and 16 * Table ^ 5 or 1 - ((-2 * Table + 2) ^ 5) / 2 end
 )
-Easing.Sine = family(
-    function(t) return 1 - math.cos(t * math.pi / 2) end,
-    function(t) return math.sin(t * math.pi / 2) end,
-    function(t) return -(math.cos(math.pi * t) - 1) / 2 end
+
+Easing.Sine = Family(
+    function(Table: number) return 1 - math.cos(Table * math.pi / 2) end,
+    function(Table: number) return math.sin(Table * math.pi / 2) end,
+    function(Table: number) return -(math.cos(math.pi * Table) - 1) / 2 end
 )
-Easing.Expo = family(
-    function(t) return t == 0 and 0 or 2 ^ (10 * (t - 1)) end,
-    function(t) return t == 1 and 1 or 1 - 2 ^ (-10 * t) end,
-    function(t)
-        if t == 0 then return 0 elseif t == 1 then return 1 end
-        return t < 0.5 and (2 ^ (20 * t - 10)) / 2 or (2 - 2 ^ (-20 * t + 10)) / 2
+
+Easing.Expo = Family(
+    function(Table: number) return Table == 0 and 0 or 2 ^ (10 * (Table - 1)) end,
+    function(Table: number) return Table == 1 and 1 or 1 - 2 ^ (-10 * Table) end,
+    function(Table: number)
+        if Table == 0 then return 0 elseif Table == 1 then return 1 end
+        return Table < 0.5 and (2 ^ (20 * Table - 10)) / 2 or (2 - 2 ^ (-20 * Table + 10)) / 2
     end
 )
-Easing.Back = family(
-    function(t) local c = 1.70158 return (c + 1) * t ^ 3 - c * t * t end,
-    function(t) local c = 1.70158 return 1 + (c + 1) * (t - 1) ^ 3 + c * (t - 1) ^ 2 end,
-    function(t)
-        local c = 1.70158 * 1.525
-        return t < 0.5
-            and ((2 * t) ^ 2 * ((c + 1) * 2 * t - c)) / 2
-            or (((2 * t - 2) ^ 2 * ((c + 1) * (2 * t - 2) + c)) + 2) / 2
+
+Easing.Back = Family(
+    function(Table: number) local Color = 1.70158 return (Color + 1) * Table ^ 3 - Color * Table * Table end,
+    function(Table: number) local Color = 1.70158 return 1 + (Color + 1) * (Table - 1) ^ 3 + Color * (Table - 1) ^ 2 end,
+    function(Table: number)
+        local Color = 1.70158 * 1.525
+        return Table < 0.5
+            and ((2 * Table) ^ 2 * ((Color + 1) * 2 * Table - Color)) / 2
+            or (((2 * Table - 2) ^ 2 * ((Color + 1) * (2 * Table - 2) + Color)) + 2) / 2
     end
 )
-Easing.Elastic = family(
-    function(t)
-        if t == 0 then return 0 elseif t == 1 then return 1 end
-        return -(2 ^ (10 * (t - 1))) * math.sin((t - 1 - 0.1) * (2 * math.pi) / 0.4)
+
+Easing.Elastic = Family(
+    function(Table: number)
+        if Table == 0 then return 0 elseif Table == 1 then return 1 end
+        return -(2 ^ (10 * (Table - 1))) * math.sin((Table - 1 - 0.1) * (2 * math.pi) / 0.4)
     end,
-    function(t)
-        if t == 0 then return 0 elseif t == 1 then return 1 end
-        return (2 ^ (-10 * t)) * math.sin((t - 0.1) * (2 * math.pi) / 0.4) + 1
+    function(Table: number)
+        if Table == 0 then return 0 elseif Table == 1 then return 1 end
+        return (2 ^ (-10 * Table)) * math.sin((Table - 0.1) * (2 * math.pi) / 0.4) + 1
     end,
-    function(t)
-        if t == 0 then return 0 elseif t == 1 then return 1 end
-        return t < 0.5
-            and -(2 ^ (20 * t - 10) * math.sin((20 * t - 10 - 0.1) * (2 * math.pi) / 0.4)) / 2
-            or (2 ^ (-20 * t + 10) * math.sin((20 * t - 10 - 0.1) * (2 * math.pi) / 0.4)) / 2 + 1
+    function(Table: number)
+        if Table == 0 then return 0 elseif Table == 1 then return 1 end
+        return Table < 0.5
+            and -(2 ^ (20 * Table - 10) * math.sin((20 * Table - 10 - 0.1) * (2 * math.pi) / 0.4)) / 2
+            or (2 ^ (-20 * Table + 10) * math.sin((20 * Table - 10 - 0.1) * (2 * math.pi) / 0.4)) / 2 + 1
     end
 )
-Easing.Bounce = family(
-    function(t) return 1 - Easing.Bounce.Out(1 - t) end,
-    function(t)
-        local n, d = 7.5625, 2.75
-        if t < 1 / d then return n * t * t
-        elseif t < 2 / d then return n * (t - 1.5 / d) ^ 2 + 0.75
-        elseif t < 2.5 / d then return n * (t - 2.25 / d) ^ 2 + 0.9375
-        else return n * (t - 2.625 / d) ^ 2 + 0.984375 end
+
+Easing.Bounce = Family(
+    function(Table: number) return 1 - Easing.Bounce.Out(1 - Table) end,
+    function(Table: number)
+        local Count, Distance = 7.5625, 2.75
+        if Table < 1 / Distance then return Count * Table * Table
+        elseif Table < 2 / Distance then return Count * (Table - 1.5 / Distance) ^ 2 + 0.75
+        elseif Table < 2.5 / Distance then return Count * (Table - 2.25 / Distance) ^ 2 + 0.9375
+        else return Count * (Table - 2.625 / Distance) ^ 2 + 0.984375 end
     end,
-    function(t)
-        return t < 0.5 and (1 - Easing.Bounce.Out(1 - 2 * t)) / 2
-            or (1 + Easing.Bounce.Out(2 * t - 1)) / 2
+    function(Table: number)
+        return Table < 0.5 and (1 - Easing.Bounce.Out(1 - 2 * Table)) / 2
+            or (1 + Easing.Bounce.Out(2 * Table - 1)) / 2
     end
 )
+
 Motor.Easing = Easing
-local function resolveEasing(e)
-    if type(e) == "function" then return e end
-    if typeof(e) == "EnumItem" then
-        if e.EnumType == Enum.EasingStyle then
-            local fam = Easing[e.Name]
-            return type(fam) == "table" and (fam.Out or Easing.Linear) or Easing.Linear
-        elseif e.EnumType == Enum.EasingDirection then
-            return Easing.Quad[e.Name] or Easing.Quad.Out
+
+local function ResolveEasing(Entry: any)
+    if type(Entry) == "function" then return Entry end
+    if typeof(Entry) == "EnumItem" then
+        if Entry.EnumType == Enum.EasingStyle then
+            local FontFamily = Easing[Entry.Name]
+            return type(FontFamily) == "table" and (FontFamily.Out or Easing.Linear) or Easing.Linear
+        elseif Entry.EnumType == Enum.EasingDirection then
+            return Easing.Quad[Entry.Name] or Easing.Quad.Out
         end
         return Easing.Quad.Out
     end
-    if type(e) == "string" then
-        local name, dir = e:match("^([%a]+)[%.%s]?([%a]*)$")
-        local fam = Easing[name]
-        if type(fam) == "table" then return fam[dir] or fam.Out or Easing.Linear end
-        if type(fam) == "function" then return fam end
+    if type(Entry) == "string" then
+        local Name, Direction = Entry:match("^([%a]+)[%.%s]?([%a]*)$")
+        local FontFamily = Easing[Name]
+        if type(FontFamily) == "table" then return FontFamily[Direction] or FontFamily.Out or Easing.Linear end
+        if type(FontFamily) == "function" then return FontFamily end
     end
     return Easing.Quad.Out
 end
-local STYLE_NAMES = {
+
+local StyleNames = {
     Linear = "Linear", Quad = "Quad", Cubic = "Cubic", Quart = "Quart", Quint = "Quint", Sine = "Sine",
     Expo = "Exponential", Exponential = "Exponential", Back = "Back", Elastic = "Elastic", Bounce = "Bounce",
     Circ = "Circular", Circular = "Circular",
 }
-local function nativeEasing(e)
-    if type(e) == "function" then return nil end
-    if typeof(e) == "EnumItem" then
-        if e.EnumType == Enum.EasingStyle then return e, Enum.EasingDirection.Out end
-        if e.EnumType == Enum.EasingDirection then return Enum.EasingStyle.Quad, e end
+
+local function NativeEasing(Entry: any)
+    if type(Entry) == "function" then return nil end
+    if typeof(Entry) == "EnumItem" then
+        if Entry.EnumType == Enum.EasingStyle then return Entry, Enum.EasingDirection.Out end
+        if Entry.EnumType == Enum.EasingDirection then return Enum.EasingStyle.Quad, Entry end
         return Enum.EasingStyle.Quad, Enum.EasingDirection.Out
     end
-    if type(e) == "string" then
-        local name, dir = e:match("^([%a]+)[%.%s]?([%a]*)$")
-        local style = name and STYLE_NAMES[name]
-        if not style then return Enum.EasingStyle.Quad, Enum.EasingDirection.Out end
-        if dir ~= "In" and dir ~= "Out" and dir ~= "InOut" then dir = "Out" end
-        return Enum.EasingStyle[style], Enum.EasingDirection[dir]
+    if type(Entry) == "string" then
+        local Name, Direction = Entry:match("^([%a]+)[%.%s]?([%a]*)$")
+        local Style = Name and StyleNames[Name]
+        if not Style then return Enum.EasingStyle.Quad, Enum.EasingDirection.Out end
+        if Direction ~= "In" and Direction ~= "Out" and Direction ~= "InOut" then Direction = "Out" end
+        return Enum.EasingStyle[Style], Enum.EasingDirection[Direction]
     end
     return Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 end
-local NATIVE_TYPES = { number = true, Color3 = true, UDim2 = true, UDim = true, Vector2 = true, Vector3 = true, CFrame = true, Rect = true }
-local LERPABLE = { Color3 = true, UDim2 = true, Vector2 = true, Vector3 = true, CFrame = true }
-local function lerpValue(a, b, t)
-    local kind = typeof(a)
-    if kind == "number" and typeof(b) == "number" then
-        return a + (b - a) * t
+
+local NativeTypes = { number = true, Color3 = true, UDim2 = true, UDim = true, Vector2 = true, Vector3 = true, CFrame = true, Rect = true }
+local Lerpable = { Color3 = true, UDim2 = true, Vector2 = true, Vector3 = true, CFrame = true }
+
+local function LerpValue(First: any, Second: any, Table: any)
+    local Kind = typeof(First)
+    if Kind == "number" and typeof(Second) == "number" then
+        return First + (Second - First) * Table
     end
-    if LERPABLE[kind] and typeof(b) == kind then
-        local ok, value = pcall(a.Lerp, a, b, t)
-        if ok then return value end
+    if Lerpable[Kind] and typeof(Second) == Kind then
+        local Passed, Value = pcall(First.Lerp, First, Second, Table)
+        if Passed then return Value end
     end
-    return b
+    return Second
 end
-local function assign(target, prop, value)
-    target[prop] = value
+
+local function Assign(Target: any, Prop: string, Value: any)
+    Target[Prop] = Value
 end
-local function read(target, prop) return target[prop] end
+
+local function Read(Target: any, Prop: string) return Target[Prop] end
+
 local Handle = {}
 Handle.__index = Handle
+
 function Handle.new()
     return setmetatable({ _callbacks = {}, _done = false, _cancelled = false }, Handle)
 end
-function Handle:Then(fn)
-    if type(fn) ~= "function" then return self end
+
+function Handle:Then(Callback: any)
+    if type(Callback) ~= "function" then return self end
     if self._done then
-        if not self._cancelled then task.spawn(fn) end
+        if not self._cancelled then task.spawn(Callback) end
     else
-        table.insert(self._callbacks, fn)
+        table.insert(self._callbacks, Callback)
     end
     return self
 end
-function Handle:IsPlaying()
+
+function Handle:IsPlaying(): boolean
     return not self._done
 end
+
 function Handle:_fire()
     if self._done then return end
     self._done = true
-    local callbacks = self._callbacks
+    local Callbacks = self._callbacks
     self._callbacks = {}
-    for _, fn in ipairs(callbacks) do task.spawn(fn) end
+    for _, v in ipairs(Callbacks) do task.spawn(v) end
 end
-function Handle:_part(completed)
-    self._pending = self._pending - (1)
-    if not completed then self._lost = self._lost + (1) end
+
+function Handle:_part(Completed: any)
+    self._pending -=  1
+    if not Completed then self._lost +=  1 end
     if self._pending > 0 or self._done then return end
     if self._lost >= self._total then self:Cancel() else self:_fire() end
 end
+
 function Handle:Cancel()
     if self._done then return end
     self._cancelled = true
@@ -178,312 +205,332 @@ function Handle:Cancel()
     self._callbacks = {}
     if self._onCancel then self._onCancel() end
 end
-local active = {}
+
+local Active = {}
 local Snapshot = {}
-local byTarget = setmetatable({}, { __mode = "k" })
-local function release(job)
-    job.alive = false
-    if job.kind == "native" then
-        if job.conn then job.conn:Disconnect() end
+local ByTarget = setmetatable({}, { __mode = "k" })
+
+local function Release(Job: any)
+    Job.alive = false
+    if Job.kind == "native" then
+        if Job.conn then Job.conn:Disconnect() end
     else
-        for i = #active, 1, -1 do
-            if active[i] == job then
-                table.remove(active, i)
+        for i = #Active, 1, -1 do
+            if Active[i] == Job then
+                table.remove(Active, i)
                 break
             end
         end
     end
-    local map = byTarget[job.target]
-    if map then
-        for prop in pairs(job.props) do
-            if map[prop] == job then map[prop] = nil end
+    local Map = ByTarget[Job.target]
+    if Map then
+        for k in pairs(Job.props) do
+            if Map[k] == Job then Map[k] = nil end
         end
     end
 end
-local function takeover(target, props, owner)
-    local map = byTarget[target]
-    if not map then return end
-    for prop in pairs(props) do
-        local old = map[prop]
-        if old and old ~= owner then
-            map[prop] = nil
-            if old.kind == "native" then
-                release(old)
-                pcall(old.tween.Cancel, old.tween)
-                old.handle:_part(false)
+
+local function Takeover(Target: any, Props: { [string]: any }, Owner: any)
+    local Map = ByTarget[Target]
+    if not Map then return end
+    for k in pairs(Props) do
+        local Old = Map[k]
+        if Old and Old ~= Owner then
+            Map[k] = nil
+            if Old.kind == "native" then
+                Release(Old)
+                pcall(Old.tween.Cancel, Old.tween)
+                Old.handle:_part(false)
             else
-                old.props[prop] = nil
-                if old.from then old.from[prop] = nil end
-                if old.state then old.state[prop] = nil end
-                if next(old.props) == nil then old.handle:Cancel() end
+                Old.props[k] = nil
+                if Old.from then Old.from[k] = nil end
+                if Old.state then Old.state[k] = nil end
+                if next(Old.props) == nil then Old.handle:Cancel() end
             end
         end
     end
 end
-local loop
-local onFrame
-local function register(job)
-    takeover(job.target, job.props, job)
-    job.alive = true
-    table.insert(active, job)
-    if not loop then loop = RunService.RenderStepped:Connect(function(dt) onFrame(dt) end) end
-    local map = byTarget[job.target]
-    if not map then
-        map = {}
-        byTarget[job.target] = map
+
+local Loop
+local OnFrame
+
+local function Register(Job: any)
+    Takeover(Job.target, Job.props, Job)
+    Job.alive = true
+    table.insert(Active, Job)
+    if not Loop then Loop = Services.RunService.RenderStepped:Connect(function(Delta: number) OnFrame(Delta) end) end
+    local Map = ByTarget[Job.target]
+    if not Map then
+        Map = {}
+        ByTarget[Job.target] = Map
     end
-    for prop in pairs(job.props) do map[prop] = job end
+    for k in pairs(Job.props) do Map[k] = Job end
 end
-local function copyGoals(target, props, readStart)
-    local goals, start = {}, {}
-    for prop, goal in pairs(props) do
-        local ok, value = pcall(read, target, prop)
-        if ok then
-            goals[prop] = goal
-            if readStart then start[prop] = value end
+
+local function CopyGoals(Target: any, Props: { [string]: any }, ReadStart: boolean?)
+    local Goals, Start = {}, {}
+    for k, v in pairs(Props) do
+        local Passed, Value = pcall(Read, Target, k)
+        if Passed then
+            Goals[k] = v
+            if ReadStart then Start[k] = Value end
         end
     end
-    return goals, start
+    return Goals, Start
 end
-local function stepTween(job, dt)
-    job.elapsed = job.elapsed + (dt)
-    local t = math.clamp(job.elapsed / job.duration, 0, 1)
-    local e = job.easing(t)
-    local target = job.target
-    for prop, goal in pairs(job.props) do
-        pcall(assign, target, prop, t >= 1 and goal or lerpValue(job.from[prop], goal, e))
+
+local function StepTween(Job: any, Delta: number): boolean
+    Job.elapsed +=  Delta
+    local Table = math.clamp(Job.elapsed / Job.duration, 0, 1)
+    local Entry = Job.easing(Table)
+    local Target = Job.target
+    for k, v in pairs(Job.props) do
+        pcall(Assign, Target, k, Table >= 1 and v or LerpValue(Job.from[k], v, Entry))
     end
-    return t >= 1
+    return Table >= 1
 end
-local function stepSpring(job, dt)
-    local steps = math.max(1, math.ceil(dt / (1 / 120)))
-    local h = dt / steps
-    for _ = 1, steps do
-        for _, s in pairs(job.state) do
-            if s.mode == "value" then
-                local accel = (s.goal - s.value) * job.stiffness - s.velocity * job.damping
-                s.velocity = s.velocity + (accel * h)
-                s.value = s.value + (s.velocity * h)
+
+local function StepSpring(Job: any, Delta: number)
+    local Steps = math.max(1, math.ceil(Delta / (1 / 120)))
+    local New = Delta / Steps
+    for _ = 1, Steps do
+        for _, v in pairs(Job.state) do
+            if v.mode == "value" then
+                local Accel = (v.goal - v.value) * Job.stiffness - v.velocity * Job.damping
+                v.velocity += (Accel * New)
+                v.value += (v.velocity * New)
             else
-                local accel = (1 - s.alpha) * job.stiffness - s.velocity * job.damping
-                s.velocity = s.velocity + (accel * h)
-                s.alpha = s.alpha + (s.velocity * h)
+                local Accel = (1 - v.alpha) * Job.stiffness - v.velocity * Job.damping
+                v.velocity += (Accel * New)
+                v.alpha += (v.velocity * New)
             end
         end
     end
-    local settled = true
-    for prop, s in pairs(job.state) do
-        if s.mode == "value" then
-            if math.abs(s.goal - s.value) > 0.001 or math.abs(s.velocity) > 0.001 then
-                settled = false
+    local Settled = true
+    for k, v in pairs(Job.state) do
+        if v.mode == "value" then
+            if math.abs(v.goal - v.value) > 0.001 or math.abs(v.velocity) > 0.001 then
+                Settled = false
             else
-                s.value, s.velocity = s.goal, 0
+                v.value, v.velocity = v.goal, 0
             end
-            pcall(assign, job.target, prop, s.value)
+            pcall(Assign, Job.target, k, v.value)
         else
-            if math.abs(1 - s.alpha) > 0.001 or math.abs(s.velocity) > 0.001 then
-                settled = false
-                pcall(assign, job.target, prop, lerpValue(s.from, s.goal, math.clamp(s.alpha, -0.6, 1.6)))
+            if math.abs(1 - v.alpha) > 0.001 or math.abs(v.velocity) > 0.001 then
+                Settled = false
+                pcall(Assign, Job.target, k, LerpValue(v.from, v.goal, math.clamp(v.alpha, -0.6, 1.6)))
             else
-                pcall(assign, job.target, prop, s.goal)
+                pcall(Assign, Job.target, k, v.goal)
             end
         end
     end
-    return settled
+    return Settled
 end
-local function step(job, dt)
-    if job.kind == "tween" then return stepTween(job, dt) end
-    return stepSpring(job, dt)
+
+local function Step(Job: any, Delta: number)
+    if Job.kind == "tween" then return StepTween(Job, Delta) end
+    return StepSpring(Job, Delta)
 end
-onFrame = function(dt)
-    dt = math.min(dt, 1 / 10) * Motor.Speed
+
+OnFrame = function(Delta: number)
+    Delta = math.min(Delta, 1 / 10) * Motor.Speed
     table.clear(Snapshot)
-    for I = 1, #active do Snapshot[I] = active[I] end
-    for I = 1, #Snapshot do
-        local Job = Snapshot[I]
+    for i = 1, #Active do Snapshot[i] = Active[i] end
+    for i = 1, #Snapshot do
+        local Job = Snapshot[i]
         if Job.alive then
-            local ok, finished = pcall(step, Job, dt)
-            if not ok or finished then
-                release(Job)
-                if ok then Job.handle:_fire() end
+            local Passed, Finished = pcall(Step, Job, Delta)
+            if not Passed or Finished then
+                Release(Job)
+                if Passed then Job.handle:_fire() end
             end
         end
     end
-    if #active == 0 and loop then
-        loop:Disconnect()
-        loop = nil
+    if #Active == 0 and Loop then
+        Loop:Disconnect()
+        Loop = nil
     end
 end
-local function runNative(handle, target, goals, from, duration, style, dir)
-    local native, instant = {}, {}
-    for prop, goal in pairs(goals) do
-        local kind = typeof(goal)
-        if kind == typeof(from[prop]) and NATIVE_TYPES[kind] then native[prop] = goal else instant[prop] = goal end
+
+local function RunNative(Motion: any, Target: any, Goals: { [string]: any }, From: any, Duration: number, Style: any, Direction: any)
+    local Native, Instant = {}, {}
+    for k, v in pairs(Goals) do
+        local Kind = typeof(v)
+        if Kind == typeof(From[k]) and NativeTypes[Kind] then Native[k] = v else Instant[k] = v end
     end
-    takeover(target, goals, nil)
-    for prop, goal in pairs(instant) do pcall(assign, target, prop, goal) end
-    local info = TweenInfo.new(duration / math.max(Motor.Speed, 0.05), style, dir)
-    local map = byTarget[target]
-    if not map then
-        map = {}
-        byTarget[target] = map
+    Takeover(Target, Goals, nil)
+    for k, v in pairs(Instant) do pcall(Assign, Target, k, v) end
+    local Info = TweenInfo.new(Duration / math.max(Motor.Speed, 0.05), Style, Direction)
+    local Map = ByTarget[Target]
+    if not Map then
+        Map = {}
+        ByTarget[Target] = Map
     end
-    handle._jobs, handle._pending, handle._lost, handle._total = {}, 0, 0, 0
-    for prop, goal in pairs(native) do
-        local ok, tween = pcall(TweenService.Create, TweenService, target, info, { [prop] = goal })
-        if ok and tween then
-            local job = { kind = "native", target = target, props = { [prop] = goal }, handle = handle, tween = tween, alive = true }
-            job.conn = tween.Completed:Connect(function(state)
-                if not job.alive then return end
-                release(job)
-                handle:_part(state == Enum.PlaybackState.Completed)
+    Motion._jobs, Motion._pending, Motion._lost, Motion._total = {}, 0, 0, 0
+    for k, v in pairs(Native) do
+        local Passed, Tween = pcall(TweenService.Create, TweenService, Target, Info, { [k] = v })
+        if Passed and Tween then
+            local Job = { kind = "native", target = Target, props = { [k] = v }, handle = Motion, tween = Tween, alive = true }
+            Job.conn = Tween.Completed:Connect(function(State)
+                if not Job.alive then return end
+                Release(Job)
+                Motion:_part(State == Enum.PlaybackState.Completed)
             end)
-            map[prop] = job
-            handle._pending = handle._pending + (1)
-            handle._total = handle._total + (1)
-            table.insert(handle._jobs, job)
+            Map[k] = Job
+            Motion._pending +=  1
+            Motion._total +=  1
+            table.insert(Motion._jobs, Job)
         else
-            pcall(assign, target, prop, goal)
+            pcall(Assign, Target, k, v)
         end
     end
-    if handle._total == 0 then handle:_fire() return handle end
-    handle._onCancel = function()
-        for _, job in ipairs(handle._jobs) do
-            if job.alive then
-                release(job)
-                pcall(job.tween.Cancel, job.tween)
+    if Motion._total == 0 then Motion:_fire() return Motion end
+    Motion._onCancel = function()
+        for _, v in ipairs(Motion._jobs) do
+            if v.alive then
+                Release(v)
+                pcall(v.tween.Cancel, v.tween)
             end
         end
     end
-    for _, job in ipairs(handle._jobs) do job.tween:Play() end
-    return handle
+    for _, v in ipairs(Motion._jobs) do v.tween:Play() end
+    return Motion
 end
-function Motor.Tween(target, props, duration, easing, onComplete)
-    local handle = Handle.new()
-    if onComplete then handle:Then(onComplete) end
-    if not target or not props then handle:_fire() return handle end
-    duration = tonumber(duration) or 0.25
-    if duration <= 0 then
-        takeover(target, props, nil)
-        for prop, goal in pairs(props) do pcall(assign, target, prop, goal) end
-        handle:_fire()
-        return handle
+
+function Motor.Tween(Target: any, Props: { [string]: any }?, Duration: any, Curve: any, OnComplete: ((...any) -> ...any)?)
+    local Motion = Handle.new()
+    if OnComplete then Motion:Then(OnComplete) end
+    if not Target or not Props then Motion:_fire() return Motion end
+    Duration = tonumber(Duration) or 0.25
+    if Duration <= 0 then
+        Takeover(Target, Props, nil)
+        for k, v in pairs(Props) do pcall(Assign, Target, k, v) end
+        Motion:_fire()
+        return Motion
     end
     if Motor.Lite then
-        takeover(target, props, nil)
-        for prop, goal in pairs(props) do pcall(assign, target, prop, goal) end
-        handle:_fire()
-        return handle
+        Takeover(Target, Props, nil)
+        for k, v in pairs(Props) do pcall(Assign, Target, k, v) end
+        Motion:_fire()
+        return Motion
     end
-    local goals, from = copyGoals(target, props, true)
-    if next(goals) == nil then handle:_fire() return handle end
-    if Motor.Native and typeof(target) == "Instance" then
-        local style, dir = nativeEasing(easing)
-        if style then return runNative(handle, target, goals, from, duration, style, dir) end
+    local Goals, From = CopyGoals(Target, Props, true)
+    if next(Goals) == nil then Motion:_fire() return Motion end
+    if Motor.Native and typeof(Target) == "Instance" then
+        local Style, Direction = NativeEasing(Curve)
+        if Style then return RunNative(Motion, Target, Goals, From, Duration, Style, Direction) end
     end
-    local job = {
-        kind = "tween", target = target, props = goals, from = from,
-        duration = duration, easing = resolveEasing(easing), elapsed = 0, handle = handle,
+    local Job = {
+        kind = "tween", target = Target, props = Goals, from = From,
+        duration = Duration, easing = ResolveEasing(Curve), elapsed = 0, handle = Motion,
     }
-    handle._onCancel = function() release(job) end
-    register(job)
-    return handle
+    Motion._onCancel = function() Release(Job) end
+    Register(Job)
+    return Motion
 end
-function Motor.Spring(target, props, stiffness, damping, onComplete)
-    local handle = Handle.new()
-    if onComplete then handle:Then(onComplete) end
-    if not target or not props then handle:_fire() return handle end
+
+function Motor.Spring(Target: any, Props: { [string]: any }?, Stiffness: any, Damping: any, OnComplete: ((...any) -> ...any)?)
+    local Motion = Handle.new()
+    if OnComplete then Motion:Then(OnComplete) end
+    if not Target or not Props then Motion:_fire() return Motion end
     if Motor.Lite then
-        takeover(target, props, nil)
-        for prop, goal in pairs(props) do pcall(assign, target, prop, goal) end
-        handle:_fire()
-        return handle
+        Takeover(Target, Props, nil)
+        for k, v in pairs(Props) do pcall(Assign, Target, k, v) end
+        Motion:_fire()
+        return Motion
     end
-    local goals, from = copyGoals(target, props, true)
-    if next(goals) == nil then handle:_fire() return handle end
-    local state = {}
-    for prop, goal in pairs(goals) do
-        local start = from[prop]
-        if type(start) == "number" and type(goal) == "number" then
-            state[prop] = { mode = "value", value = start, velocity = 0, goal = goal }
+    local Goals, From = CopyGoals(Target, Props, true)
+    if next(Goals) == nil then Motion:_fire() return Motion end
+    local State = {}
+    for k, v in pairs(Goals) do
+        local Start = From[k]
+        if type(Start) == "number" and type(v) == "number" then
+            State[k] = { mode = "value", value = Start, velocity = 0, goal = v }
         else
-            state[prop] = { mode = "alpha", alpha = 0, velocity = 0, from = start, goal = goal }
+            State[k] = { mode = "alpha", alpha = 0, velocity = 0, from = Start, goal = v }
         end
     end
-    local job = {
-        kind = "spring", target = target, props = goals, state = state,
-        stiffness = tonumber(stiffness) or 170, damping = tonumber(damping) or 14, handle = handle,
+    local Job = {
+        kind = "spring", target = Target, props = Goals, state = State,
+        stiffness = tonumber(Stiffness) or 170, damping = tonumber(Damping) or 14, handle = Motion,
     }
-    handle._onCancel = function() release(job) end
-    register(job)
-    return handle
+    Motion._onCancel = function() Release(Job) end
+    Register(Job)
+    return Motion
 end
-function Motor.Set(target, props)
-    if not target or not props then return end
-    takeover(target, props, nil)
-    for prop, value in pairs(props) do pcall(assign, target, prop, value) end
+
+function Motor.Set(Target: any, Props: { [string]: any }?)
+    if not Target or not Props then return end
+    Takeover(Target, Props, nil)
+    for k, v in pairs(Props) do pcall(Assign, Target, k, v) end
 end
-local function finishJob(job)
-    if not job.alive then return end
-    for prop, goal in pairs(job.props) do pcall(assign, job.target, prop, goal) end
-    release(job)
-    if job.kind == "native" then
-        pcall(job.tween.Cancel, job.tween)
-        job.handle:_part(true)
+
+local function FinishJob(Job: any)
+    if not Job.alive then return end
+    for k, v in pairs(Job.props) do pcall(Assign, Job.target, k, v) end
+    Release(Job)
+    if Job.kind == "native" then
+        pcall(Job.tween.Cancel, Job.tween)
+        Job.handle:_part(true)
     else
-        job.handle:_fire()
+        Job.handle:_fire()
     end
 end
-function Motor.Finish(root)
-    if not root then return end
-    local jobs = {}
-    for target, map in pairs(byTarget) do
-        local inside = target == root
-        if not inside and typeof(target) == "Instance" and typeof(root) == "Instance" then
-            local ok, result = pcall(target.IsDescendantOf, target, root)
-            inside = ok and result == true
+
+function Motor.Finish(Root: any)
+    if not Root then return end
+    local Jobs = {}
+    for k, v in pairs(ByTarget) do
+        local Inside = k == Root
+        if not Inside and typeof(k) == "Instance" and typeof(Root) == "Instance" then
+            local Passed, Result = pcall(k.IsDescendantOf, k, Root)
+            Inside = Passed and Result == true
         end
-        if inside then
-            for _, job in pairs(map) do jobs[job] = true end
+        if Inside then
+            for _, n in pairs(v) do Jobs[n] = true end
         end
     end
-    for job in pairs(jobs) do finishJob(job) end
+    for k in pairs(Jobs) do FinishJob(k) end
 end
-function Motor.CancelAll(target)
-    local map = byTarget[target]
-    if not map then return end
-    local jobs = {}
-    for _, job in pairs(map) do jobs[#jobs + 1] = job end
-    for _, job in ipairs(jobs) do job.handle:Cancel() end
+
+function Motor.CancelAll(Target: any)
+    local Map = ByTarget[Target]
+    if not Map then return end
+    local Jobs = {}
+    for _, v in pairs(Map) do Jobs[#Jobs + 1] = v end
+    for _, v in ipairs(Jobs) do v.handle:Cancel() end
 end
-function Motor.IsTweening(target, prop)
-    local map = byTarget[target]
-    if not map then return false end
-    if prop then return map[prop] ~= nil end
-    return next(map) ~= nil
+
+function Motor.IsTweening(Target: any, Prop: string?): boolean
+    local Map = ByTarget[Target]
+    if not Map then return false end
+    if Prop then return Map[Prop] ~= nil end
+    return next(Map) ~= nil
 end
+
 function Motor.Group()
-    local handles = {}
-    local group = {}
-    local function track(hnd)
-        if #handles >= 32 then
-            for i = #handles, 1, -1 do
-                if not handles[i]:IsPlaying() then table.remove(handles, i) end
+    local Handles = {}
+    local Group = {}
+    local function Track(Motion: any)
+        if #Handles >= 32 then
+            for i = #Handles, 1, -1 do
+                if not Handles[i]:IsPlaying() then table.remove(Handles, i) end
             end
         end
-        table.insert(handles, hnd)
-        return hnd
+        table.insert(Handles, Motion)
+        return Motion
     end
-    function group:Play(target, props, duration, easing, onComplete)
-        return track(Motor.Tween(target, props, duration, easing, onComplete))
+    function Group:Play(Target: any, Props: { [string]: any }, Duration: number, Curve: any, OnComplete: (...any) -> ...any)
+        return Track(Motor.Tween(Target, Props, Duration, Curve, OnComplete))
     end
-    function group:Spring(target, props, stiffness, damping, onComplete)
-        return track(Motor.Spring(target, props, stiffness, damping, onComplete))
+    function Group:Spring(Target: any, Props: { [string]: any }, Stiffness: number, Damping: number, OnComplete: (...any) -> ...any)
+        return Track(Motor.Spring(Target, Props, Stiffness, Damping, OnComplete))
     end
-    function group:Cancel()
-        for _, hnd in ipairs(handles) do hnd:Cancel() end
-        table.clear(handles)
+    function Group:Cancel()
+        for _, v in ipairs(Handles) do v:Cancel() end
+        table.clear(Handles)
     end
-    return group
+    return Group
 end
+
 return Motor

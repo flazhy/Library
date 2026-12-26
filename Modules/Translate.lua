@@ -1,13 +1,21 @@
 local Library = ...
-local Helpers, Theme = Library.Helpers, Library.Theme
-local HttpService, RequestUtils = Library.Shared.HttpService, Library.Shared.RequestUtils
+local Services = Library.Services
+local Theme = Library.Theme
+local Helpers = Library.Helpers
+local RequestUtils = Library.Shared.RequestUtils
+
+local Translate = {}
+
 local Themes = Theme.Themes
 local ActiveTheme = Themes.Purple
-local PAL = setmetatable({}, { __index = function(_, key) return ActiveTheme[key] end })
-local function CurrentTheme() return ActiveTheme end
-local function setActiveTheme(name)
-    if Themes[name] then ActiveTheme = Themes[name] end
+local LivePalette = setmetatable({}, { __index = function(_, Key) return ActiveTheme[Key] end })
+
+function Translate:CurrentTheme() return ActiveTheme end
+
+function Translate:SetActiveTheme(Name: string)
+    if Themes[Name] then ActiveTheme = Themes[Name] end
 end
+
 local TranslationData = {
     Languages = {
         ["English"] = "en", ["Filipino"] = "fil", ["Indonesian"] = "id", ["Spanish"] = "es",
@@ -30,331 +38,351 @@ local TranslationData = {
     Queued = {},
     Working = false,
 }
-local TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s"
-local BATCH_LINES, BATCH_CHARS = 12, 900
-local COALESCE, BATCH_GAP = 0.05, 0.01
-local RETRY_FIRST, RETRY_LONGEST, RETRY_LIMIT = 2, 30, 6
-local function Templatize(text)
-    local values, parts, at = {}, {}, 1
-    while at <= #text do
-        local first, last = text:find("%d+", at)
-        if not first then
-            parts[#parts + 1] = text:sub(at)
+
+local TranslateUrl = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s"
+local BatchLines, BatchChars = 12, 900
+local Coalesce, BatchGap = 0.05, 0.01
+local RetryFirst, RetryLongest, RetryLimit = 2, 30, 6
+
+local function Templatize(Text: string)
+    local Values, Parts, Point = {}, {}, 1
+    while Point <= #Text do
+        local First, Last = Text:find("%d+", Point)
+        if not First then
+            Parts[#Parts + 1] = Text:sub(Point)
             break
         end
-        while text:sub(last + 1, last + 1):match("[,%.]") and text:sub(last + 2, last + 2):match("%d") do
-            local _, longer = text:find("%d+", last + 2)
-            last = longer
+        while Text:sub(Last + 1, Last + 1):match("[,%.]") and Text:sub(Last + 2, Last + 2):match("%d") do
+            local _, Longer = Text:find("%d+", Last + 2)
+            Last = Longer
         end
-        parts[#parts + 1] = text:sub(at, first - 1)
-        values[#values + 1] = text:sub(first, last)
-        parts[#parts + 1] = "QONXNUM" .. (#values - 1) .. "XQ"
-        at = last + 1
+        Parts[#Parts + 1] = Text:sub(Point, First - 1)
+        Values[#Values + 1] = Text:sub(First, Last)
+        Parts[#Parts + 1] = "QONXNUM" .. (#Values - 1) .. "XQ"
+        Point = Last + 1
     end
-    return table.concat(parts), values
+    return table.concat(Parts), Values
 end
-local function PlaceholderCount(text)
-    local count = 0
-    for _ in text:gmatch("QONXNUM%d+XQ") do count = count + (1) end
-    return count
+
+local function PlaceholderCount(Text: string)
+    local Count = 0
+    for _ in Text:gmatch("QONXNUM%d+XQ") do Count +=  1 end
+    return Count
 end
-local function Fill(template, values)
-    local used = 0
-    local filled = template:gsub("QONXNUM(%d+)XQ", function(index)
-        local value = values[tonumber(index) + 1]
-        if value then used = used + (1) end
-        return value
+
+local function Fill(Template: string, Values: any)
+    local Used = 0
+    local Filled = Template:gsub("QONXNUM(%d+)XQ", function(Index)
+        local Value = Values[tonumber(Index) + 1]
+        if Value then Used +=  1 end
+        return Value
     end)
-    if used ~= #values then return nil end
-    return filled
+    if Used ~= #Values then return nil end
+    return Filled
 end
-local function CacheKey(lang, template)
-    return lang .. ":" .. template
+
+local function CacheKey(Lang: string, Template: string): string
+    return Lang .. ":" .. Template
 end
-local function Store(lang, template, translated)
-    local good = type(translated) == "string" and translated ~= "" and PlaceholderCount(translated) == PlaceholderCount(template)
-    if good then
-        TranslationData.Cache[CacheKey(lang, template)] = translated
+
+local function Store(Lang: string, Template: string, Translated: any): boolean
+    local Good = type(Translated) == "string" and Translated ~= "" and PlaceholderCount(Translated) == PlaceholderCount(Template)
+    if Good then
+        TranslationData.Cache[CacheKey(Lang, Template)] = Translated
         return true
     end
-    TranslationData.Cache[CacheKey(lang, template)] = nil
+    TranslationData.Cache[CacheKey(Lang, Template)] = nil
     return false
 end
+
 local Pump
-local function Enqueue(template)
-    local data = TranslationData
-    if data.Queued[template] then return end
-    if not template:find("%a%a") or template:match("^%s*QONXNUM%d+XQ%s*[mM][sS]%s*$") then
-        data.Cache[CacheKey(data.Current, template)] = false
+
+local function Enqueue(Template: string?)
+    local Data = TranslationData
+    if Data.Queued[Template] then return end
+    if not Template:find("%a%a") or Template:match("^%s*QONXNUM%d+XQ%s*[mM][sS]%s*$") then
+        Data.Cache[CacheKey(Data.Current, Template)] = false
         return
     end
-    data.Queued[template] = true
-    data.Waiting[#data.Waiting + 1] = template
+    Data.Queued[Template] = true
+    Data.Waiting[#Data.Waiting + 1] = Template
     Pump()
 end
-local function Sync(instance, entry)
-    local data = TranslationData
-    local now = instance.Text
-    if now ~= entry.shown and now ~= entry.original then
-        if now == "" or now:find("<%a[^>]*>") then
-            entry.original, entry.shown, entry.template = now, now, nil
+
+local function Sync(Object: Instance, Entry: any)
+    local Data = TranslationData
+    local Now = Object.Text
+    if Now ~= Entry.shown and Now ~= Entry.original then
+        if Now == "" or Now:find("<%a[^>]*>") then
+            Entry.original, Entry.shown, Entry.template = Now, Now, nil
             return
         end
-        entry.original, entry.template = now, nil
+        Entry.original, Entry.template = Now, nil
     end
-    local goal = entry.original
-    if goal == "" or goal:find("<%a[^>]*>") then entry.shown = goal; return end
-    if data.Current ~= "en" then
-        if not entry.template then entry.template, entry.values = Templatize(goal) end
-        local hit = data.Cache[CacheKey(data.Current, entry.template)]
-        if hit then
-            goal = Fill(hit, entry.values) or entry.original
-        elseif hit == nil then
-            Enqueue(entry.template)
+    local Goal = Entry.original
+    if Goal == "" or Goal:find("<%a[^>]*>") then Entry.shown = Goal; return end
+    if Data.Current ~= "en" then
+        if not Entry.template then Entry.template, Entry.values = Templatize(Goal) end
+        local Hit = Data.Cache[CacheKey(Data.Current, Entry.template)]
+        if Hit then
+            Goal = Fill(Hit, Entry.values) or Entry.original
+        elseif Hit == nil then
+            Enqueue(Entry.template)
         end
     end
-    entry.shown = goal
-    if goal ~= now then
-        entry.writing = true
-        pcall(function() instance.Text = goal end)
-        entry.writing = false
+    Entry.shown = Goal
+    if Goal ~= Now then
+        Entry.writing = true
+        pcall(function() Object.Text = Goal end)
+        Entry.writing = false
     end
 end
-local function RegisterTranslatable(instance, text)
-    if not instance then return end
-    if type(text) ~= "string" or text == "" or text:find("<%a[^>]*>") then
-        TranslationData.RegisteredElements[instance] = nil
+
+local function RegisterTranslatable(Object: Instance?, Text: any)
+    if not Object then return end
+    if type(Text) ~= "string" or Text == "" or Text:find("<%a[^>]*>") then
+        TranslationData.RegisteredElements[Object] = nil
         return
     end
-    local entry = { original = text, shown = text }
-    TranslationData.RegisteredElements[instance] = entry
-    if not TranslationData.ObservedElements[instance] then
-        TranslationData.ObservedElements[instance] = true
-        instance:GetPropertyChangedSignal("Text"):Connect(function()
-            local current = TranslationData.RegisteredElements[instance]
-            if current and not current.writing then Sync(instance, current) end
+    local Entry = { original = Text, shown = Text }
+    TranslationData.RegisteredElements[Object] = Entry
+    if not TranslationData.ObservedElements[Object] then
+        TranslationData.ObservedElements[Object] = true
+        Object:GetPropertyChangedSignal("Text"):Connect(function()
+            local Current = TranslationData.RegisteredElements[Object]
+            if Current and not Current.writing then Sync(Object, Current) end
         end)
     end
-    if TranslationData.Current ~= "en" then Sync(instance, entry) end
+    if TranslationData.Current ~= "en" then Sync(Object, Entry) end
 end
-local function tlabel(text, opts)
-    local lbl = Helpers.label(text, opts)
-    RegisterTranslatable(lbl, text)
-    return lbl
+
+local function Tlabel(Text: string, Options: { [string]: any })
+    local Label = Helpers.Label(Text, Options)
+    RegisterTranslatable(Label, Text)
+    return Label
 end
-local function TranslatedText(label, text)
-    local entry = TranslationData.RegisteredElements[label]
-    if entry and entry.original == text then return end
-    if entry then entry.writing = true end
-    label.Text = text
-    if entry then entry.writing = false end
-    RegisterTranslatable(label, text)
+
+local function TranslatedText(Label: TextLabel, Text: string)
+    local Entry = TranslationData.RegisteredElements[Label]
+    if Entry and Entry.original == Text then return end
+    if Entry then Entry.writing = true end
+    Label.Text = Text
+    if Entry then Entry.writing = false end
+    RegisterTranslatable(Label, Text)
 end
-local function SplitLines(text)
-    local lines = {}
-    for line in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
-    return lines
+
+local function SplitLines(Text: string)
+    local Lines = {}
+    for k in (Text .. "\n"):gmatch("(.-)\n") do Lines[#Lines + 1] = k end
+    return Lines
 end
-local function DecodeTranslation(body)
-    if type(body) ~= "string" or body == "" then return nil end
-    local ok, decoded = pcall(function() return HttpService:JSONDecode(body) end)
-    if not ok or type(decoded) ~= "table" or type(decoded[1]) ~= "table" then return nil end
-    local pieces = {}
-    for _, segment in ipairs(decoded[1]) do
-        if type(segment) == "table" and type(segment[1]) == "string" then pieces[#pieces + 1] = segment[1] end
+
+local function DecodeTranslation(Body: any)
+    if type(Body) ~= "string" or Body == "" then return nil end
+    local Passed, Decoded = pcall(function() return Services.HttpService:JSONDecode(Body) end)
+    if not Passed or type(Decoded) ~= "table" or type(Decoded[1]) ~= "table" then return nil end
+    local Pieces = {}
+    for _, v in ipairs(Decoded[1]) do
+        if type(v) == "table" and type(v[1]) == "string" then Pieces[#Pieces + 1] = v[1] end
     end
-    local joined = table.concat(pieces)
-    return joined ~= "" and joined or nil
+    local Joined = table.concat(Pieces)
+    return Joined ~= "" and Joined or nil
 end
-local function Request(lang, lines)
-    local env = getgenv and getgenv() or nil
-    local requesters, seen = {}, {}
-    local REAL_HTTP = (syn and syn.request) or http_request
+
+local function Request(Lang: string, Lines: { string })
+    local Environment = getgenv and getgenv() or nil
+    local Requesters, Seen = {}, {}
+    local RealHttp = (syn and syn.request) or http_request
         or (type(http) == "table" and http.request) or request or httprequest
-    RequestUtils:AddUnique(requesters, seen, REAL_HTTP)
-    RequestUtils:AddUnique(requesters, seen, env and env.request)
-    RequestUtils:AddUnique(requesters, seen, env and env.http_request)
-    RequestUtils:AddUnique(requesters, seen, env and env.httprequest)
-    local function ReadUrl(url)
-        local fetchers = {}
-        for _, requester in ipairs(requesters) do
-            local send, requestUrl = requester, url
-            fetchers[#fetchers + 1] = function()
-                local response = send({ Url = requestUrl, Method = "GET", Headers = { ["Accept"] = "application/json" } })
-                if type(response) == "string" then return response end
-                if type(response) ~= "table" then return nil end
-                local status = tonumber(response.StatusCode or response.Status or response.status_code)
-                if status and (status < 200 or status >= 300) then return nil end
-                return response.Body or response.body
+    RequestUtils:AddUnique(Requesters, Seen, RealHttp)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.request)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.http_request)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.httprequest)
+    local function ReadUrl(Url: string)
+        local Fetchers = {}
+        for _, v in ipairs(Requesters) do
+            local Send, RequestUrl = v, Url
+            Fetchers[#Fetchers + 1] = function()
+                local Response = Send({ Url = RequestUrl, Method = "GET", Headers = { ["Accept"] = "application/json" } })
+                if type(Response) == "string" then return Response end
+                if type(Response) ~= "table" then return nil end
+                local Status = tonumber(Response.StatusCode or Response.Status or Response.status_code)
+                if Status and (Status < 200 or Status >= 300) then return nil end
+                return Response.Body or Response.body
             end
         end
-        fetchers[#fetchers + 1] = function() return game:HttpGet(url) end
-        fetchers[#fetchers + 1] = function() return HttpService:GetAsync(url) end
-        fetchers[#fetchers + 1] = function()
-            local response = HttpService:RequestAsync({ Url = url, Method = "GET", Headers = { ["Accept"] = "application/json" } })
-            if type(response) == "table" and response.Success then return response.Body end
+        Fetchers[#Fetchers + 1] = function() return game:HttpGet(Url) end
+        Fetchers[#Fetchers + 1] = function() return Services.HttpService:GetAsync(Url) end
+        Fetchers[#Fetchers + 1] = function()
+            local Response = Services.HttpService:RequestAsync({ Url = Url, Method = "GET", Headers = { ["Accept"] = "application/json" } })
+            if type(Response) == "table" and Response.Success then return Response.Body end
             return nil
         end
-        for _, fetch in ipairs(fetchers) do
-            local ok, body = pcall(fetch)
-            if ok and type(body) == "string" and body ~= "" then return body end
+        for _, v in ipairs(Fetchers) do
+            local Passed, Body = pcall(v)
+            if Passed and type(Body) == "string" and Body ~= "" then return Body end
         end
         return nil
     end
-    local query = HttpService:UrlEncode(table.concat(lines, "\n"))
-    local urls = {
-        string.format(TRANSLATE_URL, lang, query),
-        string.format("https://translate.google.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s", lang, query),
+    local Query = Services.HttpService:UrlEncode(table.concat(Lines, "\n"))
+    local Urls = {
+        string.format(TranslateUrl, Lang, Query),
+        string.format("https://translate.google.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s", Lang, Query),
     }
-    for _, url in ipairs(urls) do
-        local translated = DecodeTranslation(ReadUrl(url))
-        if translated then return translated end
+    for _, v in ipairs(Urls) do
+        local Translated = DecodeTranslation(ReadUrl(v))
+        if Translated then return Translated end
     end
-    local memoryLang = ({ fil = "tl", ["zh-cn"] = "zh-CN", ["zh-tw"] = "zh-TW" })[lang] or lang
-    local linesTranslated = {}
-    for index, line in ipairs(lines) do
-        local memoryUrl = "https://api.mymemory.translated.net/get?q=" .. HttpService:UrlEncode(line)
-            .. "&langpair=en%7C" .. HttpService:UrlEncode(memoryLang)
-        local body = ReadUrl(memoryUrl)
-        local ok, decoded = pcall(function() return HttpService:JSONDecode(body or "") end)
-        local translated = ok and decoded and decoded.responseData and decoded.responseData.translatedText
-        if type(translated) ~= "string" or translated == "" then return nil end
-        translated = translated:gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&#x27;", "'")
+    local MemoryLang = ({ fil = "tl", ["zh-cn"] = "zh-CN", ["zh-tw"] = "zh-TW" })[Lang] or Lang
+    local LinesTranslated = {}
+    for k, v in ipairs(Lines) do
+        local MemoryUrl = "https://api.mymemory.translated.net/get?q=" .. Services.HttpService:UrlEncode(v)
+            .. "&langpair=en%7C" .. Services.HttpService:UrlEncode(MemoryLang)
+        local Body = ReadUrl(MemoryUrl)
+        local Passed, Decoded = pcall(function() return Services.HttpService:JSONDecode(Body or "") end)
+        local Translated = Passed and Decoded and Decoded.responseData and Decoded.responseData.translatedText
+        if type(Translated) ~= "string" or Translated == "" then return nil end
+        Translated = Translated:gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&#x27;", "'")
             :gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
-        linesTranslated[index] = translated
+        LinesTranslated[k] = Translated
     end
-    return #linesTranslated > 0 and table.concat(linesTranslated, "\n") or nil
+    return #LinesTranslated > 0 and table.concat(LinesTranslated, "\n") or nil
 end
-local function Translate(lang, lines)
-    local joined = Request(lang, lines)
-    if not joined then
-        if #lines <= 1 then return false end
-        local middle = math.floor(#lines / 2)
-        local left = Translate(lang, { table.unpack(lines, 1, middle) })
-        local right = Translate(lang, { table.unpack(lines, middle + 1) })
-        return left and right
+
+local function TranslateItem(Lang: string, Lines: { string }?)
+    local Joined = Request(Lang, Lines)
+    if not Joined then
+        if #Lines <= 1 then return false end
+        local Middle = math.floor(#Lines / 2)
+        local Left = TranslateItem(Lang, { table.unpack(Lines, 1, Middle) })
+        local Right = TranslateItem(Lang, { table.unpack(Lines, Middle + 1) })
+        return Left and Right
     end
-    if #lines == 1 then
-        return Store(lang, lines[1], (joined:gsub("\n$", "")))
+    if #Lines == 1 then
+        return Store(Lang, Lines[1], (Joined:gsub("\n$", "")))
     end
-    local result = SplitLines(joined)
-    if #result > #lines and result[#result] == "" then result[#result] = nil end
-    if #result == #lines then
-        local valid = true
-        for i, template in ipairs(lines) do
-            if not Store(lang, template, result[i]) then valid = false end
+    local Result = SplitLines(Joined)
+    if #Result > #Lines and Result[#Result] == "" then Result[#Result] = nil end
+    if #Result == #Lines then
+        local Valid = true
+        for k, v in ipairs(Lines) do
+            if not Store(Lang, v, Result[k]) then Valid = false end
         end
-        if valid then return true end
+        if Valid then return true end
     end
-    local middle = math.floor(#lines / 2)
-    return Translate(lang, { table.unpack(lines, 1, middle) }) and Translate(lang, { table.unpack(lines, middle + 1) })
+    local Middle = math.floor(#Lines / 2)
+    return TranslateItem(Lang, { table.unpack(Lines, 1, Middle) }) and TranslateItem(Lang, { table.unpack(Lines, Middle + 1) })
 end
-local function TakeBatch(lang)
-    local data = TranslationData
-    local batch, chars = {}, 0
-    for _, template in ipairs(data.Waiting) do
-        if data.Cache[CacheKey(lang, template)] == nil then
-            if #batch > 0 and (template:find("\n", 1, true)
-                or #batch >= BATCH_LINES or chars + #template + 1 > BATCH_CHARS) then
+
+local function TakeBatch(Lang: string)
+    local Data = TranslationData
+    local Batch, Chars = {}, 0
+    for _, v in ipairs(Data.Waiting) do
+        if Data.Cache[CacheKey(Lang, v)] == nil then
+            if #Batch > 0 and (v:find("\n", 1, true)
+                or #Batch >= BatchLines or Chars + #v + 1 > BatchChars) then
                 break
             end
-            batch[#batch + 1] = template
-            chars = chars + #template + 1
-            if template:find("\n", 1, true) then break end
+            Batch[#Batch + 1] = v
+            Chars = Chars + #v + 1
+            if v:find("\n", 1, true) then break end
         end
     end
-    return batch
+    return Batch
 end
-local function Prune(lang)
-    local data = TranslationData
-    local keep = {}
-    data.Queued = {}
-    for _, template in ipairs(data.Waiting) do
-        if data.Cache[CacheKey(lang, template)] == nil then
-            keep[#keep + 1] = template
-            data.Queued[template] = true
+
+local function Prune(Lang: string)
+    local Data = TranslationData
+    local Keep = {}
+    Data.Queued = {}
+    for _, v in ipairs(Data.Waiting) do
+        if Data.Cache[CacheKey(Lang, v)] == nil then
+            Keep[#Keep + 1] = v
+            Data.Queued[v] = true
         end
     end
-    data.Waiting = keep
+    Data.Waiting = Keep
 end
+
 local function Refresh()
-    for instance, entry in pairs(TranslationData.RegisteredElements) do Sync(instance, entry) end
+    for k, v in pairs(TranslationData.RegisteredElements) do Sync(k, v) end
 end
+
 Pump = function()
-    local data = TranslationData
-    if data.Working or data.Current == "en" or #data.Waiting == 0 then return end
-    data.Working = true
-    task.delay(COALESCE, function()
-        local failures, pause, gaveUp = 0, RETRY_FIRST, false
-        while data.Current ~= "en" and #data.Waiting > 0 do
-            local lang = data.Current
-            local batch = TakeBatch(lang)
-            if #batch == 0 then
-                Prune(lang)
+    local Data = TranslationData
+    if Data.Working or Data.Current == "en" or #Data.Waiting == 0 then return end
+    Data.Working = true
+    task.delay(Coalesce, function()
+        local Failures, Pause, GaveUp = 0, RetryFirst, false
+        while Data.Current ~= "en" and #Data.Waiting > 0 do
+            local Lang = Data.Current
+            local Batch = TakeBatch(Lang)
+            if #Batch == 0 then
+                Prune(Lang)
                 break
             end
-            if Translate(lang, batch) then
-                failures, pause = 0, RETRY_FIRST
-                if data.Current == lang then Prune(lang) end
+            if TranslateItem(Lang, Batch) then
+                Failures, Pause = 0, RetryFirst
+                if Data.Current == Lang then Prune(Lang) end
                 Refresh()
-                task.wait(BATCH_GAP)
+                task.wait(BatchGap)
             else
-                failures = failures + (1)
-                if failures >= RETRY_LIMIT then
-                    gaveUp = true
+                Failures +=  1
+                if Failures >= RetryLimit then
+                    GaveUp = true
                     break
                 end
-                task.wait(pause)
-                pause = math.min(pause * 2, RETRY_LONGEST)
+                task.wait(Pause)
+                Pause = math.min(Pause * 2, RetryLongest)
             end
         end
-        data.Working = false
-        if gaveUp then
-            local retryLanguage = data.Current
-            if data.Notify then data.Notify("Translation requests failed. Check that your executor allows HTTP requests, then the library will retry automatically.") end
-            task.delay(RETRY_LONGEST, function()
-                if data.Current ~= retryLanguage or data.Working or #data.Waiting == 0 then return end
-                data.Waiting, data.Queued = {}, {}
+        Data.Working = false
+        if GaveUp then
+            local RetryLanguage = Data.Current
+            if Data.Notify then Data.Notify("Translation requests failed. Check that your executor allows HTTP requests, then the library will retry automatically.") end
+            task.delay(RetryLongest, function()
+                if Data.Current ~= RetryLanguage or Data.Working or #Data.Waiting == 0 then return end
+                Data.Waiting, Data.Queued = {}, {}
                 Refresh()
                 Pump()
             end)
         else
-            if data.Current ~= "en" and #data.Waiting == 0 and data.Notify then
-                data.Notify("Interface translation applied.")
+            if Data.Current ~= "en" and #Data.Waiting == 0 and Data.Notify then
+                Data.Notify("Interface translation applied.")
             end
             Pump()
         end
     end)
 end
-local function OnScreen(instance)
-    local node = instance
-    while node and node:IsA("GuiObject") do
-        if not node.Visible then return false end
-        node = node.Parent
+
+local function OnScreen(Object: Instance): boolean
+    local Node = Object
+    while Node and Node:IsA("GuiObject") do
+        if not Node.Visible then return false end
+        Node = Node.Parent
     end
-    return node ~= nil
+    return Node ~= nil
 end
-local function ApplyTranslation(langCode)
-    local data = TranslationData
-    data.Current = langCode
-    data.Waiting, data.Queued = {}, {}
-    local shown, hidden = {}, {}
-    for instance, entry in pairs(data.RegisteredElements) do
-        local list = OnScreen(instance) and shown or hidden
-        list[#list + 1] = { instance, entry }
+
+function Translate:ApplyTranslation(LangCode: string)
+    local Data = TranslationData
+    Data.Current = LangCode
+    Data.Waiting, Data.Queued = {}, {}
+    local Shown, Hidden = {}, {}
+    for k, v in pairs(Data.RegisteredElements) do
+        local List = OnScreen(k) and Shown or Hidden
+        List[#List + 1] = { k, v }
     end
-    for _, list in ipairs({ shown, hidden }) do
-        for _, pair in ipairs(list) do Sync(pair[1], pair[2]) end
+    for _, v in ipairs({ Shown, Hidden }) do
+        for _, n in ipairs(v) do Sync(n[1], n[2]) end
     end
 end
-return {
-    ApplyTranslation = ApplyTranslation,
-    CurrentTheme = CurrentTheme,
-    PAL = PAL,
-    RegisterTranslatable = RegisterTranslatable,
-    Themes = Themes,
-    TranslatedText = TranslatedText,
-    TranslationData = TranslationData,
-    setActiveTheme = setActiveTheme,
-    tlabel = tlabel,
-}
+
+Translate.LivePalette = LivePalette
+Translate.RegisterTranslatable = RegisterTranslatable
+Translate.Themes = Themes
+Translate.TranslatedText = TranslatedText
+Translate.TranslationData = TranslationData
+Translate.Tlabel = Tlabel
+
+return Translate

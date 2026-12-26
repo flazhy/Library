@@ -1,90 +1,101 @@
-local HttpService = game:GetService("HttpService")
+local Library = ...
+local Services = Library.Services
+
 local Ayaha = {}
-local FAMILY = "Ayaha"
-local URL = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/main/Util/LibraryModule/Ayaha.ttf"
-local LETTERS = "^[A-Za-z ]+$"
-local cache = {}
-local function environment()
+local Family = "Ayaha"
+local Url = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/main/Util/LibraryModule/Ayaha.ttf"
+local Letters = "^[A-Za-z ]+$"
+local Cache = {}
+
+local function Environment()
     return getgenv and getgenv() or nil
 end
-local function assetFn()
-    local env = environment()
-    return getcustomasset or (env and env.getcustomasset) or getsynasset or (env and env.getsynasset)
+
+local function AssetCallback()
+    local Globals = Environment()
+    return getcustomasset or (Globals and Globals.getcustomasset) or getsynasset or (Globals and Globals.getsynasset)
 end
-local function ensureFolder(path)
+
+local function EnsureFolder(Path: string): boolean
     if type(isfolder) ~= "function" or type(makefolder) ~= "function" then return false end
-    local current = ""
-    for part in string.gmatch(path, "[^/\\]+") do
-        current = current == "" and part or (current .. "/" .. part)
-        if not isfolder(current) then
-            local ok = pcall(makefolder, current)
-            if not ok and not isfolder(current) then return false end
+    local Current = ""
+    for k in string.gmatch(Path, "[^/\\]+") do
+        Current = Current == "" and k or (Current .. "/" .. k)
+        if not isfolder(Current) then
+            local Passed = pcall(makefolder, Current)
+            if not Passed and not isfolder(Current) then return false end
         end
     end
-    return current ~= ""
+    return Current ~= ""
 end
-local function validFont(data)
-    if type(data) ~= "string" or #data < 1000 then return false end
-    local signature = data:sub(1, 4)
-    return signature == "\0\1\0\0" or signature == "OTTO" or signature == "true"
+
+local function ValidFont(Data: any): boolean
+    if type(Data) ~= "string" or #Data < 1000 then return false end
+    local Signature = Data:sub(1, 4)
+    return Signature == "\0\1\0\0" or Signature == "OTTO" or Signature == "true"
 end
-local function fetchFont()
-    local ok, data = pcall(function() return game:HttpGet(URL) end)
-    if not ok or not validFont(data) then
-        local env = getgenv and getgenv() or nil
-        local requestFn = (syn and syn.request) or http_request or (http and http.request) or request or httprequest
-            or (env and env.request) or (env and env.http_request) or (env and env.httprequest)
-        if type(requestFn) == "function" then
-            local requestOk, response = pcall(requestFn, { Url = URL, Method = "GET" })
-            if requestOk and type(response) == "table" and (not response.StatusCode or response.StatusCode == 200) then
-                data = response.Body
+
+local function FetchFont()
+    local Passed, Data = pcall(function() return game:HttpGet(Url) end)
+    if not Passed or not ValidFont(Data) then
+        local Globals = getgenv and getgenv() or nil
+        local RequestCallback = (syn and syn.request) or http_request or (http and http.request) or request or httprequest
+            or (Globals and Globals.request) or (Globals and Globals.http_request) or (Globals and Globals.httprequest)
+        if type(RequestCallback) == "function" then
+            local RequestOk, Response = pcall(RequestCallback, { Url = Url, Method = "GET" })
+            if RequestOk and type(Response) == "table" and (not Response.StatusCode or Response.StatusCode == 200) then
+                Data = Response.Body
             else
-                data = nil
+                Data = nil
             end
         else
-            data = nil
+            Data = nil
         end
     end
-    return validFont(data) and data or nil
+    return ValidFont(Data) and Data or nil
 end
-function Ayaha.Fits(text)
-    return type(text) == "string" and text:match(LETTERS) ~= nil
+
+function Ayaha.Fits(Text: any): boolean
+    return type(Text) == "string" and Text:match(Letters) ~= nil
 end
+
 function Ayaha.Data()
-    return fetchFont()
+    return FetchFont()
 end
-function Ayaha.Face(folder)
-    folder = type(folder) == "string" and folder ~= "" and folder or "Quantum Onyx Next"
-    local resolve = assetFn()
-    if type(writefile) ~= "function" or type(resolve) ~= "function" or type(Font) == "nil" then return nil end
-    local dir = folder .. "/Assets"
-    local ttf = dir .. "/Ayaha.ttf"
-    local json = dir .. "/Ayaha.json"
-    local kept = cache[folder]
-    if kept and (type(isfile) ~= "function" or isfile(ttf)) then return kept end
-    local ok, face = pcall(function()
-        if not ensureFolder(dir) then return nil end
-        local current = false
-        if type(isfile) == "function" and type(readfile) == "function" and isfile(ttf) then
-            local read, content = pcall(readfile, ttf)
-            current = read and validFont(content)
+
+function Ayaha.Face(Folder: any)
+    Folder = type(Folder) == "string" and Folder ~= "" and Folder or "Quantum Onyx Next"
+    local Resolve = AssetCallback()
+    if type(writefile) ~= "function" or type(Resolve) ~= "function" or type(Font) == "nil" then return nil end
+    local Direction = Folder .. "/Assets"
+    local FontData = Direction .. "/Ayaha.ttf"
+    local Json = Direction .. "/Ayaha.json"
+    local Kept = Cache[Folder]
+    if Kept and (type(isfile) ~= "function" or isfile(FontData)) then return Kept end
+    local Passed, Face = pcall(function()
+        if not EnsureFolder(Direction) then return nil end
+        local Current = false
+        if type(isfile) == "function" and type(readfile) == "function" and isfile(FontData) then
+            local Read, Content = pcall(readfile, FontData)
+            Current = Read and ValidFont(Content)
         end
-        if not current then
-            local data = fetchFont()
-            if not data then return nil end
-            writefile(ttf, data)
+        if not Current then
+            local Data = FetchFont()
+            if not Data then return nil end
+            writefile(FontData, Data)
         end
-        local asset = resolve(ttf)
-        writefile(json, HttpService:JSONEncode({
-            name = FAMILY,
-            faces = { { name = "Regular", weight = 400, style = "normal", assetId = asset } },
+        local Asset = Resolve(FontData)
+        writefile(Json, Services.HttpService:JSONEncode({
+            name = Family,
+            faces = { { name = "Regular", weight = 400, style = "normal", assetId = Asset } },
         }))
-        return Font.new(resolve(json))
+        return Font.new(Resolve(Json))
     end)
-    if ok and face then
-        cache[folder] = face
-        return face
+    if Passed and Face then
+        Cache[Folder] = Face
+        return Face
     end
     return nil
 end
+
 return Ayaha

@@ -1,280 +1,291 @@
 local Library = ...
-local Helpers, Kit, Motor, Theme = Library.Helpers, Library.Kit, Library.Motor, Library.Theme
-local UIS = game:GetService("UserInputService")
-local h, corner, stroke = Helpers.h, Helpers.corner, Helpers.stroke
-local R = Theme.Radius
+local Services = Library.Services
+local Motor = Library.Motor
+local Theme = Library.Theme
+local Helpers = Library.Helpers
+local Kit = Library.Kit
+
+local New, Corner, Stroke = Helpers.New, Helpers.Corner, Helpers.Stroke
+local Radius = Theme.Radius
 local ActivePanel = {}
-local WIDTH, HEAD, ROW, GAP, MAX_ROWS, EMPTY_H, FOOT, MARGIN = 292, 48, 40, 4, 7, 56, 40, 8
-function ActivePanel.Create(Window)
-    local panel = { Listeners = {} }
-    local built, open, queued = false, false, false
-    local frame, scale, header, countLabel, list, empty, footer, offAllButton
-    local rows = {}
-    local targetH = HEAD + EMPTY_H + 8
-    local saveToken = 0
-    local anchorBottom = false
-    local function panelScale()
+local Width, Head, Row, Gap, MaxRows, EmptyHeight, Foot, Margin = 292, 48, 40, 4, 7, 56, 40, 8
+
+function ActivePanel:BuildCounters(Window: any)
+    local function PanelScale()
         return math.clamp(Window.UIScale.Scale, 0.75, 1.5)
     end
-    local function running()
-        local out = {}
-        for _, fn in ipairs(Window.ActiveFns) do
-            local ok, on = pcall(fn.Get)
-            if ok and on then out[#out + 1] = fn end
+    local function Running()
+        local Out = {}
+        for _, v in ipairs(Window.ActiveFns) do
+            local Passed, Enabled = pcall(v.Get)
+            if Passed and Enabled then Out[#Out + 1] = v end
         end
-        return out
+        return Out
     end
-    local function eligibleCount(items)
-        local count = 0
-        for _, fn in ipairs(items) do
-            if Window:IsBulkOffEligible(fn) then count = count + 1 end
+    local function EligibleCount(Items: any)
+        local Count = 0
+        for _, v in ipairs(Items) do
+            if Window:IsBulkOffEligible(v) then Count += 1 end
         end
-        return count
+        return Count
     end
-    local function announce()
-        for _, fn in ipairs(panel.Listeners) do pcall(fn, open) end
+    return PanelScale, Running, EligibleCount
+end
+
+function ActivePanel.Create(Window: any)
+    local Panel = { Listeners = {} }
+    local Built, Open, Queued = false, false, false
+    local Frame, Scale, Header, CountLabel, List, Empty, Footer, OffAllButton
+    local Rows = {}
+    local TargetHeight = Head + EmptyHeight + 8
+    local SaveToken = 0
+    local AnchorBottom = false
+    local PanelScale, Running, EligibleCount = ActivePanel:BuildCounters(Window)
+    local function Announce()
+        for _, v in ipairs(Panel.Listeners) do pcall(v, Open) end
     end
-    local function clamp()
-        if not built then return end
-        local area, s = Window:GetArea(), scale.Scale
-        local pos = frame.Position
-        local x = math.clamp(pos.X.Offset, MARGIN, math.max(MARGIN, area.X - WIDTH * s - MARGIN))
-        local y = math.clamp(pos.Y.Offset, MARGIN, math.max(MARGIN, area.Y - targetH * s - MARGIN))
-        if x ~= pos.X.Offset or y ~= pos.Y.Offset then frame.Position = UDim2.fromOffset(x, y) end
+    local function Clamp()
+        if not Built then return end
+        local Area, Text = Window:GetArea(), Scale.Scale
+        local Position = Frame.Position
+        local X = math.clamp(Position.X.Offset, Margin, math.max(Margin, Area.X - Width * Text - Margin))
+        local Y = math.clamp(Position.Y.Offset, Margin, math.max(Margin, Area.Y - TargetHeight * Text - Margin))
+        if X ~= Position.X.Offset or Y ~= Position.Y.Offset then Frame.Position = UDim2.fromOffset(X, Y) end
     end
-    local function savePosition()
-        local area, s = Window:GetArea(), panelScale()
-        local freeX = math.max(area.X - WIDTH * s - MARGIN * 2, 1)
-        local freeY = math.max(area.Y - targetH * s - MARGIN * 2, 1)
-        local pos = frame.Position
+    local function SavePosition()
+        local Area, Text = Window:GetArea(), PanelScale()
+        local FreeX = math.max(Area.X - Width * Text - Margin * 2, 1)
+        local FreeY = math.max(Area.Y - TargetHeight * Text - Margin * 2, 1)
+        local Position = Frame.Position
         Window.Save:Save("_opt_ActivePanel", {
-            x = math.clamp((pos.X.Offset - MARGIN) / freeX, 0, 1),
-            y = math.clamp((pos.Y.Offset - MARGIN) / freeY, 0, 1),
+            x = math.clamp((Position.X.Offset - Margin) / FreeX, 0, 1),
+            y = math.clamp((Position.Y.Offset - Margin) / FreeY, 0, 1),
         })
     end
-    local function defaultSpot(w, hgt, area)
-        local pos = Window.Body.AbsolutePosition - Window.ScreenGui.AbsolutePosition
-        local size = Window.Body.AbsoluteSize
-        if size.X > 0 then
-            if pos.X + size.X + 12 + w <= area.X - MARGIN then
-                return pos.X + size.X + 12, math.max(pos.Y + 8, MARGIN), false
-            elseif pos.X - 12 - w >= MARGIN then
-                return pos.X - 12 - w, math.max(pos.Y + 8, MARGIN), false
+    local function DefaultSpot(Wide: any, Height: number, Area: any)
+        local Position = Window.Body.AbsolutePosition - Window.ScreenGui.AbsolutePosition
+        local Size = Window.Body.AbsoluteSize
+        if Size.X > 0 then
+            if Position.X + Size.X + 12 + Wide <= Area.X - Margin then
+                return Position.X + Size.X + 12, math.max(Position.Y + 8, Margin), false
+            elseif Position.X - 12 - Wide >= Margin then
+                return Position.X - 12 - Wide, math.max(Position.Y + 8, Margin), false
             end
         end
-        return area.X - w - 16, area.Y - hgt - 16, true
+        return Area.X - Wide - 16, Area.Y - Height - 16, true
     end
-    local function startPosition()
-        local area, s = Window:GetArea(), panelScale()
-        local w, hgt = WIDTH * s, targetH * s
-        local saved = Window.Save:Get("_opt_ActivePanel", nil)
-        local x, y
-        if type(saved) == "table" and tonumber(saved.x) and tonumber(saved.y) then
-            x = MARGIN + math.clamp(saved.x, 0, 1) * math.max(area.X - w - MARGIN * 2, 0)
-            y = MARGIN + math.clamp(saved.y, 0, 1) * math.max(area.Y - hgt - MARGIN * 2, 0)
-            anchorBottom = false
+    local function StartPosition()
+        local Area, Text = Window:GetArea(), PanelScale()
+        local Wide, Height = Width * Text, TargetHeight * Text
+        local Saved = Window.Save:Get("_opt_ActivePanel", nil)
+        local X, Y
+        if type(Saved) == "table" and tonumber(Saved.x) and tonumber(Saved.y) then
+            X = Margin + math.clamp(Saved.x, 0, 1) * math.max(Area.X - Wide - Margin * 2, 0)
+            Y = Margin + math.clamp(Saved.y, 0, 1) * math.max(Area.Y - Height - Margin * 2, 0)
+            AnchorBottom = false
         else
-            x, y, anchorBottom = defaultSpot(w, hgt, area)
+            X, Y, AnchorBottom = DefaultSpot(Wide, Height, Area)
         end
-        frame.Position = UDim2.fromOffset(math.floor(x), math.floor(y))
-        clamp()
+        Frame.Position = UDim2.fromOffset(math.floor(X), math.floor(Y))
+        Clamp()
     end
-    local refresh
-    local function build()
-        if built then return end
-        built = true
-        local th = Window:Theme()
-        frame = h("Frame", {
-            Name = "ActivePanel", BackgroundColor3 = th.Card, BorderSizePixel = 0, Active = true, Visible = false,
-            Size = UDim2.fromOffset(WIDTH, targetH), ZIndex = 30, ClipsDescendants = true,
-            Children = { corner(R.Card), stroke(th.Line, 0.3, 1) },
+    local Refresh
+    local function Build()
+        if Built then return end
+        Built = true
+        local Palette = Window:Theme()
+        Frame = New("Frame", {
+            Name = "ActivePanel", BackgroundColor3 = Palette.Card, BorderSizePixel = 0, Active = true, Visible = false,
+            Size = UDim2.fromOffset(Width, TargetHeight), ZIndex = 30, ClipsDescendants = true,
+            Children = { Corner(Radius.Card), Stroke(Palette.Line, 0.3, 1) },
         }, Window.ScreenGui)
-        Kit.tone(frame, th.CardLit, th.Card, 90)
-        scale = h("UIScale", { Scale = panelScale() }, frame)
-        header = h("Frame", {
-            Name = "Header", BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, HEAD), ZIndex = 31,
-        }, frame)
-        local titleRow = h("Frame", {
+        Kit.Tone(Frame, Palette.CardLit, Palette.Card, 90)
+        Scale = New("UIScale", { Scale = PanelScale() }, Frame)
+        Header = New("Frame", {
+            Name = "Header", BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, Head), ZIndex = 31,
+        }, Frame)
+        local TitleRow = New("Frame", {
             Name = "TitleRow", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -52, 1, 0),
             ZIndex = 31,
             Children = {
-                h("UIListLayout", {
+                New("UIListLayout", {
                     FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
                     SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8),
                 }),
             },
-        }, header)
-        Kit.icon(titleRow, Kit.Icons.grip, 16, th.Mute, { Name = "Grip", LayoutOrder = 1, ZIndex = 32 })
-        Kit.text(Window, "Active Functions", "Head", {
+        }, Header)
+        Kit.Icon(TitleRow, Kit.Icons.grip, 16, Palette.Mute, { Name = "Grip", LayoutOrder = 1, ZIndex = 32 })
+        Kit.Text(Window, "Active Functions", "Head", {
             Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextSize = 15, LayoutOrder = 2, ZIndex = 32,
-            Parent = titleRow,
+            Parent = TitleRow,
         })
-        local _, label = Kit.badge(Window, titleRow, "0", { Name = "CountChip", Order = 3, ZIndex = 32, Size = UDim2.fromOffset(28, 18) })
-        countLabel = label
-        local close = h("TextButton", {
+        local _, Label = Kit.Badge(Window, TitleRow, "0", { Name = "CountChip", Order = 3, ZIndex = 32, Size = UDim2.fromOffset(28, 18) })
+        CountLabel = Label
+        local Close = New("TextButton", {
             Name = "PanelClose", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -10, 0, HEAD / 2), Size = UDim2.fromOffset(28, 28), ZIndex = 33, Children = { corner(0, 1) },
-        }, header)
-        Kit.icon(close, Kit.Icons.close, 14, th.Mute, {
+            Position = UDim2.new(1, -10, 0, Head / 2), Size = UDim2.fromOffset(28, 28), ZIndex = 33, Children = { Corner(0, 1) },
+        }, Header)
+        Kit.Icon(Close, Kit.Icons.close, 14, Palette.Mute, {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 34,
         })
-        close.Activated:Connect(function() panel.Close() end)
-        list = h("ScrollingFrame", {
-            Name = "List", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, HEAD), Size = UDim2.new(1, -16, 0, EMPTY_H),
-            CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollBarImageColor3 = th.Line, ScrollingDirection = Enum.ScrollingDirection.Y,
+        Close.Activated:Connect(function() Panel.Close() end)
+        List = New("ScrollingFrame", {
+            Name = "List", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, Head), Size = UDim2.new(1, -16, 0, EmptyHeight),
+            CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollBarImageColor3 = Palette.Line, ScrollingDirection = Enum.ScrollingDirection.Y,
             ElasticBehavior = Enum.ElasticBehavior.WhenScrollable, ZIndex = 31,
-            Children = { Helpers.listLayout(GAP, false, Enum.HorizontalAlignment.Center) },
-        }, frame)
-        empty = Kit.text(Window, "Nothing is running. Switch on a toggle and it shows up here.", "Cap", {
-            Name = "EmptyState", Position = UDim2.fromOffset(24, HEAD), Size = UDim2.new(1, -48, 0, EMPTY_H), Wrapped = true,
-            Align = Enum.TextXAlignment.Center, VAlign = Enum.TextYAlignment.Center, ZIndex = 32, Parent = frame,
+            Children = { Helpers.ListLayout(Gap, false, Enum.HorizontalAlignment.Center) },
+        }, Frame)
+        Empty = Kit.Text(Window, "Nothing is running. Switch on a toggle and it shows up here.", "Cap", {
+            Name = "EmptyState", Position = UDim2.fromOffset(24, Head), Size = UDim2.new(1, -48, 0, EmptyHeight), Wrapped = true,
+            Align = Enum.TextXAlignment.Center, VAlign = Enum.TextYAlignment.Center, ZIndex = 32, Parent = Frame,
         })
-        footer = h("Frame", { Name = "Footer", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, FOOT), ZIndex = 31 }, frame)
-        local offAll = Kit.actionButton(Window, footer, "Turn all off", {
-            Name = "TurnAllOff", Variant = "Soft", Width = WIDTH - 16, Height = 32, ZIndex = 32,
+        Footer = New("Frame", { Name = "Footer", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, Foot), ZIndex = 31 }, Frame)
+        local OffAll = Kit.ActionButton(Window, Footer, "Turn all off", {
+            Name = "TurnAllOff", Variant = "Soft", Width = Width - 16, Height = 32, ZIndex = 32,
         })
-        offAll.Position = UDim2.fromOffset(8, 4)
-        offAllButton = offAll
-        offAll.Activated:Connect(function()
+        OffAll.Position = UDim2.fromOffset(8, 4)
+        OffAllButton = OffAll
+        OffAll.Activated:Connect(function()
             Window:BumpAction()
-            if eligibleCount(running()) > 0 then Window:TurnAllOff() else Window:RestoreActive() end
-            refresh(false)
+            if EligibleCount(Running()) > 0 then Window:TurnAllOff() else Window:RestoreActive() end
+            Refresh(false)
         end)
-        Helpers.MakeDraggable(header, frame, UIS, function(signal, fn) return Window:Bind(signal, fn) end, function()
-            anchorBottom = false
-            clamp()
-            saveToken = saveToken + (1)
-            local token = saveToken
+        Helpers.MakeDraggable(Header, Frame, Services.UserInputService, function(Signal, Callback: (...any) -> ...any) return Window:Bind(Signal, Callback) end, function()
+            AnchorBottom = false
+            Clamp()
+            SaveToken +=  1
+            local Token = SaveToken
             task.delay(0.4, function()
-                if token == saveToken and frame.Parent then savePosition() end
+                if Token == SaveToken and Frame.Parent then SavePosition() end
             end)
         end)
         Window:Bind(Window.UIScale:GetPropertyChangedSignal("Scale"), function()
-            scale.Scale = panelScale()
-            clamp()
+            Scale.Scale = PanelScale()
+            Clamp()
         end)
-        Window:Bind(Window.ScreenGui:GetPropertyChangedSignal("AbsoluteSize"), clamp)
+        Window:Bind(Window.ScreenGui:GetPropertyChangedSignal("AbsoluteSize"), Clamp)
         table.insert(Window.ThemeHooks, function()
-            if open then refresh(true) end
+            if Open then Refresh(true) end
         end)
     end
-    refresh = function(instant)
-        if not built then return end
-        for _, row in ipairs(rows) do row:Destroy() end
-        rows = {}
-        local th = Window:Theme()
-        local items = running()
-        countLabel.Text = tostring(#items)
-        local eligible = eligibleCount(items)
-        local undo = eligible == 0 and Window.TurnedOff ~= nil and #Window.TurnedOff > 0
-        empty.Visible = #items == 0
-        list.Visible = #items > 0
-        footer.Visible = eligible > 0 or undo
-        Window.TSet(offAllButton, undo and ("Restore " .. #Window.TurnedOff) or "Turn all off")
-        for i, fn in ipairs(items) do
-            local row = Kit.card(Window, list, {
-                Button = true, Name = "ActiveRow", Height = ROW, Order = i, Radius = R.Chip, Role = "Tile",
+    Refresh = function(Instant: boolean?)
+        if not Built then return end
+        for _, v in ipairs(Rows) do v:Destroy() end
+        Rows = {}
+        local Palette = Window:Theme()
+        local Items = Running()
+        CountLabel.Text = tostring(#Items)
+        local Eligible = EligibleCount(Items)
+        local Undo = Eligible == 0 and Window.TurnedOff ~= nil and #Window.TurnedOff > 0
+        Empty.Visible = #Items == 0
+        List.Visible = #Items > 0
+        Footer.Visible = Eligible > 0 or Undo
+        Window.TSet(OffAllButton, Undo and ("Restore " .. #Window.TurnedOff) or "Turn all off")
+        for k, v in ipairs(Items) do
+            local Line = Kit.Card(Window, List, {
+                Button = true, Name = "ActiveRow", Height = Row, Order = k, Radius = Radius.Chip, Role = "Tile",
             })
-            Kit.text(Window, fn.Title, "Small", {
+            Kit.Text(Window, v.Title, "Small", {
                 Name = "RowTitle", Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -56, 0, 17), Truncate = true, ZIndex = 3,
-                Parent = row,
+                Parent = Line,
             })
-            local entry = fn.Entry
-            Kit.text(Window, entry and ((entry.tabTitle or "") .. " › " .. (entry.menuTitle or "")) or "", "Cap", {
+            local Entry = v.Entry
+            Kit.Text(Window, Entry and ((Entry.tabTitle or "") .. " › " .. (Entry.menuTitle or "")) or "", "Cap", {
                 Name = "RowWhere", Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -56, 0, 14), Truncate = true, ZIndex = 3,
-                Parent = row,
+                Parent = Line,
             })
-            local off = h("TextButton", {
+            local Off = New("TextButton", {
                 Name = "RowOff", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(30, 30), ZIndex = 4, Children = { corner(0, 1) },
-            }, row)
-            Kit.icon(off, Kit.Icons.power, 15, th.Mute, {
+                Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(30, 30), ZIndex = 4, Children = { Corner(0, 1) },
+            }, Line)
+            Kit.Icon(Off, Kit.Icons.power, 15, Palette.Mute, {
                 AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4,
             })
-            off.Activated:Connect(function()
+            Off.Activated:Connect(function()
                 Window:BumpAction()
-                pcall(fn.Set, false)
-                panel.Queue()
+                pcall(v.Set, false)
+                Panel.Queue()
             end)
-            row.Activated:Connect(function()
-                if not fn.Entry then return end
+            Line.Activated:Connect(function()
+                if not v.Entry then return end
                 if not Window.UIVisible then Window:ToggleUI(true) end
-                Window:NavigateToSearchEntry(fn.Entry)
+                Window:NavigateToSearchEntry(v.Entry)
             end)
-            rows[#rows + 1] = row
+            Rows[#Rows + 1] = Line
         end
-        local shown = math.min(#items, MAX_ROWS)
-        local listH = #items == 0 and EMPTY_H or (shown * ROW + (shown - 1) * GAP)
-        list.Size = UDim2.new(1, -16, 0, listH)
-        list.CanvasSize = UDim2.fromOffset(0, #items == 0 and 0 or (#items * ROW + (#items - 1) * GAP))
-        footer.Position = UDim2.fromOffset(0, HEAD + listH + 4)
-        targetH = HEAD + listH + 8 + ((eligible > 0 or undo) and FOOT or 0)
-        if instant or not open then
-            frame.Size = UDim2.fromOffset(WIDTH, targetH)
+        local Shown = math.min(#Items, MaxRows)
+        local ListHeight = #Items == 0 and EmptyHeight or (Shown * Row + (Shown - 1) * Gap)
+        List.Size = UDim2.new(1, -16, 0, ListHeight)
+        List.CanvasSize = UDim2.fromOffset(0, #Items == 0 and 0 or (#Items * Row + (#Items - 1) * Gap))
+        Footer.Position = UDim2.fromOffset(0, Head + ListHeight + 4)
+        TargetHeight = Head + ListHeight + 8 + ((Eligible > 0 or Undo) and Foot or 0)
+        if Instant or not Open then
+            Frame.Size = UDim2.fromOffset(Width, TargetHeight)
         else
-            Motor.Tween(frame, { Size = UDim2.fromOffset(WIDTH, targetH) }, 0.22, "Quint.Out")
-            if anchorBottom then
-                local area = Window:GetArea()
-                local y = math.max(MARGIN, area.Y - targetH * scale.Scale - 16)
-                Motor.Tween(frame, { Position = UDim2.fromOffset(frame.Position.X.Offset, math.floor(y)) }, 0.22, "Quint.Out")
+            Motor.Tween(Frame, { Size = UDim2.fromOffset(Width, TargetHeight) }, 0.22, "Quint.Out")
+            if AnchorBottom then
+                local Area = Window:GetArea()
+                local Y = math.max(Margin, Area.Y - TargetHeight * Scale.Scale - 16)
+                Motor.Tween(Frame, { Position = UDim2.fromOffset(Frame.Position.X.Offset, math.floor(Y)) }, 0.22, "Quint.Out")
             end
         end
-        clamp()
+        Clamp()
     end
-    function panel.IsOpen()
-        return open
+    function Panel.IsOpen()
+        return Open
     end
-    function panel.Refresh()
-        refresh(false)
+    function Panel.Refresh()
+        Refresh(false)
     end
-    function panel.Queue()
-        if not open or queued then return end
-        queued = true
+    function Panel.Queue()
+        if not Open or Queued then return end
+        Queued = true
         task.defer(function()
-            queued = false
-            if open then refresh(false) end
+            Queued = false
+            if Open then Refresh(false) end
         end)
     end
-    function panel.Open()
-        if open then return true end
-        build()
-        open = true
-        scale.Scale = panelScale()
-        refresh(true)
-        startPosition()
-        Motor.CancelAll(frame)
-        Motor.CancelAll(scale)
-        local goal, base = frame.Position, scale.Scale
-        frame.Visible = true
-        frame.Position = goal + UDim2.fromOffset(0, 12)
-        scale.Scale = base * 0.9
-        Motor.Tween(scale, { Scale = base }, 0.26, "Back.Out")
-        Motor.Tween(frame, { Position = goal }, 0.3, "Quint.Out")
-        announce()
+    function Panel.Open(): boolean
+        if Open then return true end
+        Build()
+        Open = true
+        Scale.Scale = PanelScale()
+        Refresh(true)
+        StartPosition()
+        Motor.CancelAll(Frame)
+        Motor.CancelAll(Scale)
+        local Goal, Base = Frame.Position, Scale.Scale
+        Frame.Visible = true
+        Frame.Position = Goal + UDim2.fromOffset(0, 12)
+        Scale.Scale = Base * 0.9
+        Motor.Tween(Scale, { Scale = Base }, 0.26, "Back.Out")
+        Motor.Tween(Frame, { Position = Goal }, 0.3, "Quint.Out")
+        Announce()
         return true
     end
-    function panel.Close()
-        if not open then return false end
-        open = false
-        Motor.CancelAll(frame)
-        Motor.CancelAll(scale)
-        local goal = frame.Position
-        Motor.Tween(scale, { Scale = panelScale() * 0.92 }, 0.16, "Quad.In")
-        Motor.Tween(frame, { Position = goal + UDim2.fromOffset(0, 8) }, 0.16, "Quad.In", function()
-            if open or not frame.Parent then return end
-            frame.Visible = false
-            frame.Position = goal
-            scale.Scale = panelScale()
+    function Panel.Close(): boolean
+        if not Open then return false end
+        Open = false
+        Motor.CancelAll(Frame)
+        Motor.CancelAll(Scale)
+        local Goal = Frame.Position
+        Motor.Tween(Scale, { Scale = PanelScale() * 0.92 }, 0.16, "Quad.In")
+        Motor.Tween(Frame, { Position = Goal + UDim2.fromOffset(0, 8) }, 0.16, "Quad.In", function()
+            if Open or not Frame.Parent then return end
+            Frame.Visible = false
+            Frame.Position = Goal
+            Scale.Scale = PanelScale()
         end)
-        announce()
+        Announce()
         return true
     end
-    function panel.Toggle(force)
-        local want = force
-        if want == nil then want = not open end
-        if want then panel.Open() else panel.Close() end
-        return open
+    function Panel.Toggle(Force: boolean)
+        local Want = Force
+        if Want == nil then Want = not Open end
+        if Want then Panel.Open() else Panel.Close() end
+        return Open
     end
-    return panel
+    return Panel
 end
+
 return ActivePanel

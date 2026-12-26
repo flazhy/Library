@@ -1,37 +1,40 @@
 local Library = ...
+local Services = Library.Services
 local Helpers = Library.Helpers
-local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
-local TextService = game:GetService("TextService")
-local CoreGui = (gethui and gethui()) or game:GetService("CoreGui")
-local h, C = Helpers.h, Helpers.C
-local corner, stroke = Helpers.corner, Helpers.stroke
-local WHITE = Color3.new(1, 1, 1)
+
+local Shared = {}
+
+local CoreGui = (gethui and gethui()) or Services.CoreGui
+local New, Rgb = Helpers.New, Helpers.Rgb
+local Corner, Stroke = Helpers.Corner, Helpers.Stroke
+local White = Color3.new(1, 1, 1)
 local Dummy
 Dummy = setmetatable({}, { __index = function() return function() return Dummy end end })
-local function lookupEnum(enum, name)
-    local ok, item = pcall(function() return enum[name] end)
-    return ok and item or nil
+
+function Shared:LookupEnum(EnumType: any, Name: string)
+    local Passed, Item = pcall(function() return EnumType[Name] end)
+    return Passed and Item or nil
 end
-local function toInput(value)
-    if typeof(value) == "EnumItem" then return value end
-    if type(value) ~= "string" then return nil end
-    return lookupEnum(Enum.KeyCode, value) or lookupEnum(Enum.UserInputType, value)
+
+function Shared:ToInput(Value: any)
+    if typeof(Value) == "EnumItem" then return Value end
+    if type(Value) ~= "string" then return nil end
+    return Shared:LookupEnum(Enum.KeyCode, Value) or Shared:LookupEnum(Enum.UserInputType, Value)
 end
-local function checkCondition(cond)
-    if cond == nil then return true end
-    if type(cond) == "function" then
-        local ok, res = pcall(cond)
-        return ok and res
+
+function Shared:CheckCondition(Cond: any)
+    if Cond == nil then return true end
+    if type(Cond) == "function" then
+        local Passed, Result = pcall(Cond)
+        return Passed and Result
     end
-    if type(cond) == "table" and type(cond.fn) == "function" then
-        local ok, res = pcall(cond.fn)
-        return ok and res
+    if type(Cond) == "table" and type(Cond.fn) == "function" then
+        local Passed, Result = pcall(Cond.fn)
+        return Passed and Result
     end
-    return not not cond
+    return not not Cond
 end
+
 local IconMapping = {
     ["cat-quantum"] = "rbxassetid://82115431450716",
     ["home-quantum"] = "rbxassetid://130439434919073",
@@ -50,83 +53,87 @@ local IconMapping = {
     ["bio-quantum"] = "rbxassetid://132316362727024",
     ["craft-quantum"] = "rbxassetid://118197342073112",
 }
+
 local RemoteIconMapping, PendingSectionIcons = {}, {}
-local ICON_JSON_URL = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/main/Util/LibraryModule/icons.json"
+local IconJsonUrl = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/main/Util/LibraryModule/icons.json"
 local RemoteIconsLoaded, RemoteIconsLoading = false, false
 local RequestUtils = {}
-function RequestUtils:AddUnique(Requesters, Seen, Requester)
+
+function RequestUtils:AddUnique(Requesters: any, Seen: any, Requester: any)
     if type(Requester) == "function" and not Seen[Requester] then
         Seen[Requester] = true
         Requesters[#Requesters + 1] = Requester
     end
 end
+
 local function FetchIconJson()
-    local env
-    pcall(function() env = getgenv and getgenv() or nil end)
-    local requesters, seen = {}, {}
-    RequestUtils:AddUnique(requesters, seen, syn and syn.request)
-    RequestUtils:AddUnique(requesters, seen, http_request)
-    RequestUtils:AddUnique(requesters, seen, type(http) == "table" and http.request)
-    RequestUtils:AddUnique(requesters, seen, request)
-    RequestUtils:AddUnique(requesters, seen, httprequest)
-    RequestUtils:AddUnique(requesters, seen, env and env.request)
-    RequestUtils:AddUnique(requesters, seen, env and env.http_request)
-    RequestUtils:AddUnique(requesters, seen, env and env.httprequest)
-    for _, send in ipairs(requesters) do
-        local ok, response = pcall(send, {
-            Url = ICON_JSON_URL, Method = "GET", Headers = { ["Accept"] = "application/json" },
+    local Environment
+    pcall(function() Environment = getgenv and getgenv() or nil end)
+    local Requesters, Seen = {}, {}
+    RequestUtils:AddUnique(Requesters, Seen, syn and syn.request)
+    RequestUtils:AddUnique(Requesters, Seen, http_request)
+    RequestUtils:AddUnique(Requesters, Seen, type(http) == "table" and http.request)
+    RequestUtils:AddUnique(Requesters, Seen, request)
+    RequestUtils:AddUnique(Requesters, Seen, httprequest)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.request)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.http_request)
+    RequestUtils:AddUnique(Requesters, Seen, Environment and Environment.httprequest)
+    for _, v in ipairs(Requesters) do
+        local Passed, Response = pcall(v, {
+            Url = IconJsonUrl, Method = "GET", Headers = { ["Accept"] = "application/json" },
         })
-        if ok then
-            if type(response) == "string" and response ~= "" then return response end
-            if type(response) == "table" then
-                local status = tonumber(response.StatusCode or response.Status or response.status_code)
-                local body = response.Body or response.body
-                if (not status or (status >= 200 and status < 300)) and type(body) == "string" and body ~= "" then
-                    return body
+        if Passed then
+            if type(Response) == "string" and Response ~= "" then return Response end
+            if type(Response) == "table" then
+                local Status = tonumber(Response.StatusCode or Response.Status or Response.status_code)
+                local Body = Response.Body or Response.body
+                if (not Status or (Status >= 200 and Status < 300)) and type(Body) == "string" and Body ~= "" then
+                    return Body
                 end
             end
         end
     end
-    local fetchers = {
-        function() return game:HttpGet(ICON_JSON_URL) end,
-        function() return HttpService:GetAsync(ICON_JSON_URL) end,
+    local Fetchers = {
+        function() return game:HttpGet(IconJsonUrl) end,
+        function() return Services.HttpService:GetAsync(IconJsonUrl) end,
         function()
-            local response = HttpService:RequestAsync({
-                Url = ICON_JSON_URL, Method = "GET", Headers = { ["Accept"] = "application/json" },
+            local Response = Services.HttpService:RequestAsync({
+                Url = IconJsonUrl, Method = "GET", Headers = { ["Accept"] = "application/json" },
             })
-            return type(response) == "table" and response.Success and response.Body or nil
+            return type(Response) == "table" and Response.Success and Response.Body or nil
         end,
     }
-    for _, fetch in ipairs(fetchers) do
-        local ok, body = pcall(fetch)
-        if ok and type(body) == "string" and body ~= "" then return body end
+    for _, v in ipairs(Fetchers) do
+        local Passed, Body = pcall(v)
+        if Passed and type(Body) == "string" and Body ~= "" then return Body end
     end
     return nil
 end
-local function LoadRemoteIcons()
+
+function Shared:LoadRemoteIcons()
     if RemoteIconsLoaded or RemoteIconsLoading then return end
     RemoteIconsLoading = true
     task.spawn(function()
-        local body = FetchIconJson()
-        local ok, decoded = pcall(function() return HttpService:JSONDecode(body or "") end)
-        local icons = ok and type(decoded) == "table" and (decoded.icons or decoded) or nil
-        local loaded = false
-        if type(icons) == "table" then
-            for name, asset in pairs(icons) do
-                local key = type(name) == "string" and string.lower(name) or nil
-                local id = type(asset) == "number" and ("rbxassetid://" .. tostring(asset)) or asset
-                if key and type(id) == "string" and id:match("^rbxassetid://%d+$") then
-                    RemoteIconMapping[key] = id
-                    loaded = true
+        local Body = FetchIconJson()
+        local Passed, Decoded = pcall(function() return Services.HttpService:JSONDecode(Body or "") end)
+        local Icons = Passed and type(Decoded) == "table" and (Decoded.icons or Decoded) or nil
+        local Loaded = false
+        if type(Icons) == "table" then
+            for k, v in pairs(Icons) do
+                local Key = type(k) == "string" and string.lower(k) or nil
+                local Id = type(v) == "number" and ("rbxassetid://" .. tostring(v)) or v
+                if Key and type(Id) == "string" and Id:match("^rbxassetid://%d+$") then
+                    RemoteIconMapping[Key] = Id
+                    Loaded = true
                 end
             end
         end
-        if loaded then
+        if Loaded then
             RemoteIconsLoaded = true
-            for _, pending in ipairs(PendingSectionIcons) do
-                local image = pending.Image
-                local remote = RemoteIconMapping[pending.Name]
-                if remote and image and image.Parent then image.Image = remote end
+            for _, v in ipairs(PendingSectionIcons) do
+                local Image = v.Image
+                local Remote = RemoteIconMapping[v.Name]
+                if Remote and Image and Image.Parent then Image.Image = Remote end
             end
             table.clear(PendingSectionIcons)
         end
@@ -134,25 +141,16 @@ local function LoadRemoteIcons()
     end)
 end
 
-return {
-    C = C,
-    CoreGui = CoreGui,
-    Dummy = Dummy,
-    HttpService = HttpService,
-    IconMapping = IconMapping,
-    LoadRemoteIcons = LoadRemoteIcons,
-    PendingSectionIcons = PendingSectionIcons,
-    Players = Players,
-    RemoteIconMapping = RemoteIconMapping,
-    RequestUtils = RequestUtils,
-    RunService = RunService,
-    TextService = TextService,
-    UIS = UIS,
-    WHITE = WHITE,
-    checkCondition = checkCondition,
-    corner = corner,
-    h = h,
-    lookupEnum = lookupEnum,
-    stroke = stroke,
-    toInput = toInput,
-}
+Shared.Rgb = Rgb
+Shared.CoreGui = CoreGui
+Shared.Dummy = Dummy
+Shared.IconMapping = IconMapping
+Shared.PendingSectionIcons = PendingSectionIcons
+Shared.RemoteIconMapping = RemoteIconMapping
+Shared.RequestUtils = RequestUtils
+Shared.White = White
+Shared.Corner = Corner
+Shared.New = New
+Shared.Stroke = Stroke
+
+return Shared

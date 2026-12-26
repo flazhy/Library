@@ -1,68 +1,73 @@
 local Media = {}
-function Media.PathToAsset(path, folderName)
-    if type(path) ~= "string" or path == "" then return nil end
-    local trimmed = path:gsub("^%s+", ""):gsub("%s+$", "")
-    if trimmed == "" then return nil end
-    if trimmed:match("^%d+$") then
-        return "rbxassetid://" .. trimmed
+
+function Media.PathToAsset(Path: any, FolderName: string?)
+    if type(Path) ~= "string" or Path == "" then return nil end
+    local Trimmed = Path:gsub("^%s+", ""):gsub("%s+$", "")
+    if Trimmed == "" then return nil end
+    if Trimmed:match("^%d+$") then
+        return "rbxassetid://" .. Trimmed
     end
-    if trimmed:find("^rbxassetid://") or trimmed:find("^rbxasset://")
-        or trimmed:find("^http://") or trimmed:find("^https://") then
-        return trimmed
+    if Trimmed:find("^rbxassetid://") or Trimmed:find("^rbxasset://")
+        or Trimmed:find("^http://") or Trimmed:find("^https://") then
+        return Trimmed
     end
-    local customAssetFn = getcustomasset or (getgenv and getgenv().getcustomasset)
+    local CustomAssetCallback = getcustomasset or (getgenv and getgenv().getcustomasset)
         or getsynasset or (getgenv and getgenv().getsynasset)
-    if customAssetFn then
-        local ok, asset = pcall(customAssetFn, trimmed)
-        if ok and type(asset) == "string" and asset ~= "" then return asset end
-        if folderName then
-            local folderPath1 = folderName .. "/" .. trimmed
-            ok, asset = pcall(customAssetFn, folderPath1)
-            if ok and type(asset) == "string" and asset ~= "" then return asset end
-            local folderPath2 = folderName .. "\\" .. trimmed
-            ok, asset = pcall(customAssetFn, folderPath2)
-            if ok and type(asset) == "string" and asset ~= "" then return asset end
+    if CustomAssetCallback then
+        local Passed, Asset = pcall(CustomAssetCallback, Trimmed)
+        if Passed and type(Asset) == "string" and Asset ~= "" then return Asset end
+        if FolderName then
+            local FolderPath1 = FolderName .. "/" .. Trimmed
+            Passed, Asset = pcall(CustomAssetCallback, FolderPath1)
+            if Passed and type(Asset) == "string" and Asset ~= "" then return Asset end
+            local FolderPath2 = FolderName .. "\\" .. Trimmed
+            Passed, Asset = pcall(CustomAssetCallback, FolderPath2)
+            if Passed and type(Asset) == "string" and Asset ~= "" then return Asset end
         end
-        ok, asset = pcall(function() return customAssetFn(trimmed, true) end)
-        if ok and type(asset) == "string" and asset ~= "" then return asset end
+        Passed, Asset = pcall(function() return CustomAssetCallback(Trimmed, true) end)
+        if Passed and type(Asset) == "string" and Asset ~= "" then return Asset end
     end
-    return trimmed
+    return Trimmed
 end
-function Media.ListImages(folder)
-    local images = {}
-    if not (isfolder and listfiles and isfolder(folder)) then return images end
-    local ok, files = pcall(listfiles, folder)
-    if not ok or not files then return images end
-    for _, path in ipairs(files) do
-        local lower = string.lower(path)
-        if lower:find("%.png") or lower:find("%.jpe?g") or lower:find("%.webp")
-            or lower:find("%.gif") or lower:find("%.bmp") then
-            table.insert(images, path)
-        end
-    end
-    table.sort(images)
-    return images
-end
-function Media.ListVideos(folder)
-    local videos = {}
-    if not (isfolder and listfiles and isfolder(folder)) then return videos end
-    local ok, files = pcall(listfiles, folder)
-    if not ok or not files then return videos end
-    for _, path in ipairs(files) do
-        local lower = string.lower(path)
-        if lower:find("%.webm") or lower:find("%.mp4") or lower:find("%.mov")
-            or lower:find("%.mkv") or lower:find("%.avi") then
-            table.insert(videos, path)
+
+function Media.ListImages(Folder: string)
+    local Images = {}
+    if not (isfolder and listfiles and isfolder(Folder)) then return Images end
+    local Passed, Files = pcall(listfiles, Folder)
+    if not Passed or not Files then return Images end
+    for _, v in ipairs(Files) do
+        local Lower = string.lower(v)
+        if Lower:find("%.png") or Lower:find("%.jpe?g") or Lower:find("%.webp")
+            or Lower:find("%.gif") or Lower:find("%.bmp") then
+            table.insert(Images, v)
         end
     end
-    table.sort(videos)
-    return videos
+    table.sort(Images)
+    return Images
 end
-function Media.IsVideo(path)
-    if type(path) ~= "string" then return false end
-    local lower = string.lower(path):gsub("%s+$", "")
-    return lower:find("%.webm") ~= nil or lower:find("%.mp4") ~= nil
-        or lower:find("%.mov") ~= nil or lower:find("%.mkv") ~= nil
-        or lower:find("%.avi") ~= nil or lower:find("%[vid%]") ~= nil
+
+function Media.ListVideos(Folder: string)
+    local Videos = {}
+    if not (isfolder and listfiles and isfolder(Folder)) then return Videos end
+    local Passed, Files = pcall(listfiles, Folder)
+    if not Passed or not Files then return Videos end
+    for _, v in ipairs(Files) do
+        local Lower = string.lower(v)
+        if Lower:find("%.webm") or Lower:find("%.mp4") or Lower:find("%.mov")
+            or Lower:find("%.mkv") or Lower:find("%.avi") then
+            table.insert(Videos, v)
+        end
+    end
+    table.sort(Videos)
+    return Videos
 end
+
+function Media.IsVideo(Path: any): boolean
+    if type(Path) ~= "string" then return false end
+    local Lower = string.lower(Path):gsub("%s+$", "")
+    return Lower:find("%.webm") ~= nil or Lower:find("%.mp4") ~= nil
+        or Lower:find("%.mov") ~= nil or Lower:find("%.mkv") ~= nil
+        or Lower:find("%.avi") ~= nil or Lower:find("%[vid%]") ~= nil
+end
+
 return Media

@@ -1,290 +1,308 @@
 local Library = ...
-local Helpers, Home, Kit, Motor, Theme = Library.Helpers, Library.Home, Library.Kit, Library.Motor, Library.Theme
-local Dummy, IconMapping, LoadRemoteIcons, PendingSectionIcons, RemoteIconMapping = Library.Shared.Dummy, Library.Shared.IconMapping, Library.Shared.LoadRemoteIcons, Library.Shared.PendingSectionIcons, Library.Shared.RemoteIconMapping
-local WHITE, checkCondition, corner, h, stroke = Library.Shared.WHITE, Library.Shared.checkCondition, Library.Shared.corner, Library.Shared.h, Library.Shared.stroke
-local TranslatedText, tlabel = Library.Translate.TranslatedText, Library.Translate.tlabel
-local MenuMT, SectionMT, TAB_GAP, TAB_H, TAB_ICON = Library.Window.MenuMT, Library.Window.SectionMT, Library.Window.TAB_GAP, Library.Window.TAB_H, Library.Window.TAB_ICON
-local TAB_PAD, TabMT, WindowMT, measureText = Library.Window.TAB_PAD, Library.Window.TabMT, Library.Window.WindowMT, Library.Window.measureText
-local dialogButton = Library.Header.dialogButton
+local Motor = Library.Motor
+local Theme = Library.Theme
+local Helpers = Library.Helpers
+local Kit = Library.Kit
+local Home = Library.Home
+local Shared = Library.Shared
+local Window = Library.Window
+local Header = Library.Header
+local Corner, Dummy, IconMapping, New = Shared.Corner, Shared.Dummy, Shared.IconMapping, Shared.New
+local PendingSectionIcons, RemoteIconMapping, Stroke, White = Shared.PendingSectionIcons, Shared.RemoteIconMapping, Shared.Stroke, Shared.White
+local Tlabel, TranslatedText = Library.Translate.Tlabel, Library.Translate.TranslatedText
+local MenuMT, SectionMT, TabGap, TabHeight = Window.MenuMT, Window.SectionMT, Window.TabGap, Window.TabHeight
+local TabIcon, TabMT, TabPad, WindowMT = Window.TabIcon, Window.TabMT, Window.TabPad, Window.WindowMT
+
+local Tabs = {}
+
 function WindowMT:BuildDefaultTab()
     self.HomeTab = Home.Build(self)
     if self.SearchActiveFrame == self.HomeTab.ScrollFrame and self.OnPageShown then
         self:OnPageShown(self.HomeTab)
     end
 end
-function WindowMT:SetupOnboarding()
-    local save, config = self.Save, self.Config
-    local log = type(config.UpdateLog) == "table" and config.UpdateLog or nil
-    local logVersion = log and tostring(log.Version or self.Version) or nil
-    local notes = {}
-    if log then
-        if type(log.Notes) == "string" and log.Notes ~= "" then notes[1] = log.Notes
-        elseif type(log.Notes) == "table" then
-            for _, note in ipairs(log.Notes) do
-                if type(note) == "string" and note ~= "" then notes[#notes + 1] = note end
+
+function WindowMT:SetupOnboardingText(Save: any, Log: any, LogVersion: any, Notes: any)
+    if Log then
+        if type(Log.Notes) == "string" and Log.Notes ~= "" then Notes[1] = Log.Notes
+        elseif type(Log.Notes) == "table" then
+            for _, v in ipairs(Log.Notes) do
+                if type(v) == "string" and v ~= "" then Notes[#Notes + 1] = v end
             end
         end
     end
-    local function needsLog()
-        return logVersion ~= nil and #notes > 0 and save:Get("_seenUpdateVersion") ~= logVersion
+    local function NeedsLog(): boolean
+        return LogVersion ~= nil and #Notes > 0 and Save:Get("_seenUpdateVersion") ~= LogVersion
     end
-    local function text(scroll, message, order)
-        Kit.text(self, message, "Body", {
+    local function Text(Scroll: ScrollingFrame, Message: any, Order: number)
+        Kit.Text(self, Message, "Body", {
             Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Wrapped = true,
-            VAlign = Enum.TextYAlignment.Top, LayoutOrder = order, ZIndex = 23, Parent = scroll,
+            VAlign = Enum.TextYAlignment.Top, LayoutOrder = Order, ZIndex = 23, Parent = Scroll,
         })
     end
-    local function button(scroll, name, caption, order, fn, quiet)
-        local btn = dialogButton(self, scroll, caption, {
-            Name = name, Kind = quiet and "quiet" or "primary", Size = UDim2.new(1, 0, 0, 40), Order = order,
+    local function Button(Scroll: ScrollingFrame, Name: string, Caption: string, Order: number, Callback: (...any) -> ...any, Quiet: any)
+        local Clickable = Header:DialogButton(self, Scroll, Caption, {
+            Name = Name, Kind = Quiet and "quiet" or "primary", Size = UDim2.new(1, 0, 0, 40), Order = Order,
         })
-        btn.Activated:Connect(fn)
+        Clickable.Activated:Connect(Callback)
     end
+    return NeedsLog, Text, Button
+end
+
+function WindowMT:SetupOnboarding()
+    local Save, Config = self.Save, self.Config
+    local Log = type(Config.UpdateLog) == "table" and Config.UpdateLog or nil
+    local LogVersion = Log and tostring(Log.Version or self.Version) or nil
+    local Notes = {}
+    local NeedsLog, Text, Button = self:SetupOnboardingText(Save, Log, LogVersion, Notes)
     local OpenPrompt, ClosePrompt, PromptOpen
     local OpenTutorial, CloseTutorial, TutorialOpen
     local OpenLog, CloseLog, LogOpen
-    local choice, flowActive, queued = nil, false, false
-    local function showLogOrFinish()
-        if self.Cleaned then flowActive = false; return end
-        if needsLog() then OpenLog() else flowActive = false end
+    local Choice, FlowActive, Queued = nil, false, false
+    local function ShowLogOrFinish()
+        if self.Cleaned then FlowActive = false; return end
+        if NeedsLog() then OpenLog() else FlowActive = false end
     end
-    local function markTutorialSeen()
-        if save:Get("_tutorialSeen") ~= true then
-            save:Save("_tutorialSeen", true)
-            save:Flush()
+    local function MarkTutorialSeen()
+        if Save:Get("_tutorialSeen") ~= true then
+            Save:Save("_tutorialSeen", true)
+            Save:Flush()
         end
     end
-    local function buildPrompt(scroll)
-        text(scroll, "Would you like a quick guide to the interface? You can skip it and start using the UI now.", 1)
-        button(scroll, "StartTutorial", "Show Tutorial", 2, function()
+    local function BuildPrompt(Scroll: ScrollingFrame)
+        Text(Scroll, "Would you like a quick guide to the interface? You can skip it and start using the UI now.", 1)
+        Button(Scroll, "StartTutorial", "Show Tutorial", 2, function()
             if not PromptOpen() then return end
-            choice = "tutorial"
-            markTutorialSeen()
+            Choice = "tutorial"
+            MarkTutorialSeen()
             ClosePrompt()
         end)
-        button(scroll, "SkipTutorial", "Skip", 3, function()
+        Button(Scroll, "SkipTutorial", "Skip", 3, function()
             if not PromptOpen() then return end
-            choice = "skip"
-            markTutorialSeen()
+            Choice = "skip"
+            MarkTutorialSeen()
             ClosePrompt()
         end, true)
     end
-    local function promptClosed()
-        if self.Cleaned then flowActive = false; return end
-        markTutorialSeen()
-        if choice == "tutorial" then OpenTutorial() else showLogOrFinish() end
+    local function PromptClosed()
+        if self.Cleaned then FlowActive = false; return end
+        MarkTutorialSeen()
+        if Choice == "tutorial" then OpenTutorial() else ShowLogOrFinish() end
     end
-    local guide, guideBlocker, guideArrow, guideMessage, guideStep, guideNext
-    local guideIndex = 0
-    local guideConnections = {}
-    local function clearGuideConnections()
-        for _, connection in ipairs(guideConnections) do connection:Disconnect() end
-        guideConnections = {}
+    local Guide, GuideBlocker, GuideArrow, GuideMessage, GuideStep, GuideNext
+    local GuideIndex = 0
+    local GuideConnections = {}
+    local function ClearGuideConnections()
+        for _, v in ipairs(GuideConnections) do v:Disconnect() end
+        GuideConnections = {}
     end
-    table.insert(self.CleanupHooks, clearGuideConnections)
-    local steps = {
+    table.insert(self.CleanupHooks, ClearGuideConnections)
+    local Steps = {
         { Target = function() return self.HomeTab.Button end, Text = "Use these tabs to switch pages. Sections are arranged side by side." },
         { Target = function() return self.HomeTab.ScrollFrame:FindFirstChild("Pinned", true) end, Text = "Pinned controls appear here. Hover to pin, or double-tap a control on touch devices." },
         { Target = function() return self.HomeTab.ScrollFrame:FindFirstChild("QuickRow", true) end, Text = "Use controls like these by tapping them. Other pages can include sliders, dropdowns and more." },
         { Target = function() return self.SettingsBtn end, Text = "Open Settings here to change the theme, language, scale and performance mode." },
         { Target = function() return self.SaveManagerBtn end, Text = "Use Save Manager to create, load and share your settings." },
     }
-    local function positionGuide()
-        if not guide or not guide.Visible or self.Cleaned then return end
-        local target = steps[guideIndex].Target()
-        local scale = math.max(self.UIScale.Scale, 0.01)
-        local bw, bh = self.BaseW, self.BaseH
-        local x, y = bw / 2, 48
-        if target and target.AbsoluteSize.X > 0 and target.AbsoluteSize.Y > 0 then
-            x = (target.AbsolutePosition.X - self.Body.AbsolutePosition.X + target.AbsoluteSize.X / 2) / scale
-            y = (target.AbsolutePosition.Y - self.Body.AbsolutePosition.Y + target.AbsoluteSize.Y / 2) / scale
+    local function PositionGuide()
+        if not Guide or not Guide.Visible or self.Cleaned then return end
+        local Target = Steps[GuideIndex].Target()
+        local Scale = math.max(self.UIScale.Scale, 0.01)
+        local BoxWidth, BoxHeight = self.BaseW, self.BaseH
+        local X, Y = BoxWidth / 2, 48
+        if Target and Target.AbsoluteSize.X > 0 and Target.AbsoluteSize.Y > 0 then
+            X = (Target.AbsolutePosition.X - self.Body.AbsolutePosition.X + Target.AbsoluteSize.X / 2) / Scale
+            Y = (Target.AbsolutePosition.Y - self.Body.AbsolutePosition.Y + Target.AbsoluteSize.Y / 2) / Scale
         end
-        x, y = math.clamp(x, 15, bw - 15), math.clamp(y, 15, bh - 15)
-        local width, height = math.min(340, bw - 24), 150
-        local below = y < bh / 2
-        local cardY = below and math.min(y + 42, bh - height - 10) or math.max(y - height - 42, 10)
-        local cardX = math.clamp(x - width / 2, 10, bw - width - 10)
-        guide.Size = UDim2.fromOffset(width, height)
-        guide.Position = UDim2.fromOffset(cardX, cardY)
-        guideArrow.Position = UDim2.fromOffset(x - 16, below and math.max(y + 6, cardY - 31) or math.min(y - 37, cardY + height))
-        guideArrow.Text = below and "↑" or "↓"
+        X, Y = math.clamp(X, 15, BoxWidth - 15), math.clamp(Y, 15, BoxHeight - 15)
+        local Width, Height = math.min(340, BoxWidth - 24), 150
+        local Below = Y < BoxHeight / 2
+        local CardY = Below and math.min(Y + 42, BoxHeight - Height - 10) or math.max(Y - Height - 42, 10)
+        local CardX = math.clamp(X - Width / 2, 10, BoxWidth - Width - 10)
+        Guide.Size = UDim2.fromOffset(Width, Height)
+        Guide.Position = UDim2.fromOffset(CardX, CardY)
+        GuideArrow.Position = UDim2.fromOffset(X - 16, Below and math.max(Y + 6, CardY - 31) or math.min(Y - 37, CardY + Height))
+        GuideArrow.Text = Below and "↑" or "↓"
     end
-    local function closeGuide()
-        clearGuideConnections()
-        if guide then guide.Visible = false; guideBlocker.Visible = false; guideArrow.Visible = false end
-        showLogOrFinish()
+    local function CloseGuide()
+        ClearGuideConnections()
+        if Guide then Guide.Visible = false; GuideBlocker.Visible = false; GuideArrow.Visible = false end
+        ShowLogOrFinish()
     end
-    local function showStep()
-        TranslatedText(guideMessage, steps[guideIndex].Text)
-        TranslatedText(guideStep, "Step " .. guideIndex .. " of " .. #steps)
-        clearGuideConnections()
-        local function watch(object, property)
-            if object then guideConnections[#guideConnections + 1] = object:GetPropertyChangedSignal(property):Connect(positionGuide) end
+    local function ShowStep()
+        TranslatedText(GuideMessage, Steps[GuideIndex].Text)
+        TranslatedText(GuideStep, "Step " .. GuideIndex .. " of " .. #Steps)
+        ClearGuideConnections()
+        local function Watch(Object: any, Property: any)
+            if Object then GuideConnections[#GuideConnections + 1] = Object:GetPropertyChangedSignal(Property):Connect(PositionGuide) end
         end
-        local target = steps[guideIndex].Target()
-        watch(target, "AbsolutePosition")
-        watch(target, "AbsoluteSize")
-        watch(self.Body, "AbsolutePosition")
-        watch(self.Body, "AbsoluteSize")
-        watch(self.UIScale, "Scale")
-        positionGuide()
+        local Target = Steps[GuideIndex].Target()
+        Watch(Target, "AbsolutePosition")
+        Watch(Target, "AbsoluteSize")
+        Watch(self.Body, "AbsolutePosition")
+        Watch(self.Body, "AbsoluteSize")
+        Watch(self.UIScale, "Scale")
+        PositionGuide()
     end
     OpenTutorial = function()
-        if not guide then
-            local theme = self:Theme()
-            guideBlocker = h("TextButton", {
+        if not Guide then
+            local Palette = self:Theme()
+            GuideBlocker = New("TextButton", {
                 Name = "TutorialBlocker", Visible = false, Active = true, AutoButtonColor = false,
                 Text = "", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55,
                 BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 20,
-                Children = { corner(Theme.Radius.Window) },
+                Children = { Corner(Theme.Radius.Window) },
             }, self.Body)
-            guideArrow = h("TextLabel", {
+            GuideArrow = New("TextLabel", {
                 Name = "TutorialArrow", BackgroundTransparency = 1, BorderSizePixel = 0,
                 Size = UDim2.fromOffset(32, 32), Font = Enum.Font.GothamBold, TextSize = 28,
-                TextColor3 = theme.Accent, Text = "↑", ZIndex = 23,
+                TextColor3 = Palette.Accent, Text = "↑", ZIndex = 23,
             }, self.Body)
-            guide = h("Frame", {
+            Guide = New("Frame", {
                 Name = "TutorialDialog", Visible = false, Active = true, BorderSizePixel = 0,
-                BackgroundColor3 = theme.BodyLit, Size = UDim2.fromOffset(340, 150), ZIndex = 21,
-                Children = { corner(Theme.Radius.Window) },
+                BackgroundColor3 = Palette.BodyLit, Size = UDim2.fromOffset(340, 150), ZIndex = 21,
+                Children = { Corner(Theme.Radius.Window) },
             }, self.Body)
-            guideStep = Kit.text(self, "Step 1 of 5", "DialogSub", {
-                Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 18), ZIndex = 22, Parent = guide,
+            GuideStep = Kit.Text(self, "Step 1 of 5", "DialogSub", {
+                Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 18), ZIndex = 22, Parent = Guide,
             })
-            guideMessage = Kit.text(self, "", "Body", {
+            GuideMessage = Kit.Text(self, "", "Body", {
                 Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 58),
-                Wrapped = true, VAlign = Enum.TextYAlignment.Top, ZIndex = 22, Parent = guide,
+                Wrapped = true, VAlign = Enum.TextYAlignment.Top, ZIndex = 22, Parent = Guide,
             })
-            guideNext = dialogButton(self, guide, "Understand", {
+            GuideNext = Header:DialogButton(self, Guide, "Understand", {
                 Name = "UnderstandTutorial", Kind = "primary", Position = UDim2.new(0, 16, 1, -48),
                 Size = UDim2.new(1, -32, 0, 36),
             })
-            guideNext.Parent.ZIndex = 22
-            guideNext.Parent.Face.ZIndex = 23
-            guideNext.ZIndex = 24
-            guideNext.Activated:Connect(function()
-                if not guide.Visible then return end
-                if guideIndex >= #steps then closeGuide() else guideIndex = guideIndex + (1); showStep() end
+            GuideNext.Parent.ZIndex = 22
+            GuideNext.Parent.Face.ZIndex = 23
+            GuideNext.ZIndex = 24
+            GuideNext.Activated:Connect(function()
+                if not Guide.Visible then return end
+                if GuideIndex >= #Steps then CloseGuide() else GuideIndex +=  1; ShowStep() end
             end)
         end
         if not self:IsTabActive(self.HomeTab) then self:OpenPage(self.HomeTab.ScrollFrame, self.HomeTab.Button) end
-        guideIndex = 1
-        guideBlocker.Visible, guideArrow.Visible, guide.Visible = true, true, true
-        showStep()
+        GuideIndex = 1
+        GuideBlocker.Visible, GuideArrow.Visible, Guide.Visible = true, true, true
+        ShowStep()
     end
-    local function buildLog(scroll)
-        text(scroll, "Version " .. logVersion, 1)
-        for i, note in ipairs(notes) do text(scroll, "• " .. note, i + 1) end
-        button(scroll, "CloseUpdateLog", "Got It", #notes + 2, function() CloseLog() end)
+    local function BuildLog(Scroll: ScrollingFrame)
+        Text(Scroll, "Version " .. LogVersion, 1)
+        for k, v in ipairs(Notes) do Text(Scroll, "• " .. v, k + 1) end
+        Button(Scroll, "CloseUpdateLog", "Got It", #Notes + 2, function() CloseLog() end)
     end
-    local function logClosed()
-        if self.Cleaned then flowActive = false; return end
-        save:Save("_seenUpdateVersion", logVersion)
-        save:Flush()
-        flowActive = false
+    local function LogClosed()
+        if self.Cleaned then FlowActive = false; return end
+        Save:Save("_seenUpdateVersion", LogVersion)
+        Save:Flush()
+        FlowActive = false
     end
-    local function lazyOnboarding(name, ...)
-        local args = table.pack(...)
-        local real
-        local function open()
-            if not real then
-                real = table.pack(self:MakeOverlay(table.unpack(args, 1, args.n)))
-                real[1].Name, real[3].Name = name, "OnboardingBlocker"
+    local function LazyOnboarding(Name: string, ...)
+        local Args = table.pack(...)
+        local Real
+        local function Open()
+            if not Real then
+                Real = table.pack(self:MakeOverlay(table.unpack(Args, 1, Args.n)))
+                Real[1].Name, Real[3].Name = Name, "OnboardingBlocker"
             end
-            real[4]()
+            Real[4]()
         end
-        local function close() if real then real[5]() end end
-        local function isOpen() return real ~= nil and real[6]() end
-        return open, close, isOpen
+        local function Close() if Real then Real[5]() end end
+        local function IsOpen() return Real ~= nil and Real[6]() end
+        return Open, Close, IsOpen
     end
-    OpenPrompt, ClosePrompt, PromptOpen = lazyOnboarding("TutorialPrompt",
-        "Welcome", Kit.Icons.info, 460, 360, promptClosed, buildPrompt, "A quick introduction")
-    OpenLog, CloseLog, LogOpen = lazyOnboarding("UpdateLogDialog",
-        "Update Log", Kit.Icons.info, 500, 480, logClosed, buildLog, "What's new")
+    OpenPrompt, ClosePrompt, PromptOpen = LazyOnboarding("TutorialPrompt",
+        "Welcome", Kit.Icons.info, 460, 360, PromptClosed, BuildPrompt, "A quick introduction")
+    OpenLog, CloseLog, LogOpen = LazyOnboarding("UpdateLogDialog",
+        "Update Log", Kit.Icons.info, 500, 480, LogClosed, BuildLog, "What's new")
     self.OnIntroFinished = function()
-        if queued or flowActive or self.Cleaned then return end
-        if (config.Tutorial == false or save:Get("_tutorialSeen") == true) and not needsLog() then return end
-        queued = true
+        if Queued or FlowActive or self.Cleaned then return end
+        if (Config.Tutorial == false or Save:Get("_tutorialSeen") == true) and not NeedsLog() then return end
+        Queued = true
         task.spawn(function()
             while not self.Cleaned do
                 if self.UIVisible and not self.Minimized and not self:PanelOpen() and not self.OpenDropdown then break end
                 task.wait(0.25)
             end
-            queued = false
+            Queued = false
             if self.Cleaned then return end
-            if (config.Tutorial == false or save:Get("_tutorialSeen") == true) and not needsLog() then return end
-            flowActive = true
-            choice = nil
-            if config.Tutorial ~= false and save:Get("_tutorialSeen") ~= true then OpenPrompt() else showLogOrFinish() end
+            if (Config.Tutorial == false or Save:Get("_tutorialSeen") == true) and not NeedsLog() then return end
+            FlowActive = true
+            Choice = nil
+            if Config.Tutorial ~= false and Save:Get("_tutorialSeen") ~= true then OpenPrompt() else ShowLogOrFinish() end
         end)
     end
 end
+
 function WindowMT:StopIntro()
     self.IntroToken = (self.IntroToken or 0) + 1
     if not self.Intro then return end
-    for _, item in ipairs(self.IntroParts) do Motor.CancelAll(item) end
+    for _, v in ipairs(self.IntroParts) do Motor.CancelAll(v) end
     self.Intro.Visible = false
 end
+
 function WindowMT:BuildIntro()
-    local th = self:Theme()
-    local intro = h("TextButton", {
+    local Palette = self:Theme()
+    local Intro = New("TextButton", {
         Name = "AvatarIntro", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Active = true,
         Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 70,
     }, self.Body)
-    local wipe = h("UIGradient", {
+    local Wipe = New("UIGradient", {
         Name = "Wipe", Rotation = 24, Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.36, 1), NumberSequenceKeypoint.new(0.42, 0.9),
             NumberSequenceKeypoint.new(0.47, 0.62), NumberSequenceKeypoint.new(0.496, 0.32), NumberSequenceKeypoint.new(0.53, 0.14),
             NumberSequenceKeypoint.new(0.6, 0), NumberSequenceKeypoint.new(1, 0),
         }),
     })
-    h("Frame", {
+    New("Frame", {
         Name = "Cover", BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1), ZIndex = 2,
-        Children = { corner(Theme.Radius.Window), wipe },
-    }, intro)
-    local shade = h("Frame", {
-        Name = "Shade", BackgroundColor3 = th.Accent, Size = UDim2.fromScale(1, 1), ZIndex = 2,
-        Children = { corner(Theme.Radius.Window), h("UIGradient", { Name = "Fade", Rotation = 66, Transparency = NumberSequence.new({
+        Children = { Corner(Theme.Radius.Window), Wipe },
+    }, Intro)
+    local Shade = New("Frame", {
+        Name = "Shade", BackgroundColor3 = Palette.Accent, Size = UDim2.fromScale(1, 1), ZIndex = 2,
+        Children = { Corner(Theme.Radius.Window), New("UIGradient", { Name = "Fade", Rotation = 66, Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.97), NumberSequenceKeypoint.new(0.45, 0.93), NumberSequenceKeypoint.new(1, 0.72),
         }) }) },
-    }, intro)
-    local logo = h("ImageLabel", {
+    }, Intro)
+    local Logo = New("ImageLabel", {
         Name = "Logo", BackgroundTransparency = 1, Image = Kit.Logo, ScaleType = Enum.ScaleType.Fit,
         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -22), ZIndex = 3,
-    }, intro)
-    local title = Kit.plain(self, self.Title, "Title", {
+    }, Intro)
+    local Title = Kit.Plain(self, self.Title, "Title", {
         Name = "IntroTitle", Align = Enum.TextXAlignment.Center, Anchor = Vector2.new(0.5, 0),
-        Size = UDim2.new(1, -40, 0, 20), ZIndex = 3, Parent = intro,
+        Size = UDim2.new(1, -40, 0, 20), ZIndex = 3, Parent = Intro,
     })
-    local hint = Kit.text(self, "Tap to skip", "Cap", {
+    local Hint = Kit.Text(self, "Tap to skip", "Cap", {
         Name = "IntroHint", Align = Enum.TextXAlignment.Center, Anchor = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(200, 18), ZIndex = 3, Parent = intro,
+        Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(200, 18), ZIndex = 3, Parent = Intro,
     })
-    local rail = h("Frame", {
-        Name = "Rail", BackgroundColor3 = th.Line, AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0.5, 66), ZIndex = 3, Children = { corner(0, 1) },
-    }, intro)
-    local fill = h("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), Children = { corner(0, 1) } }, rail)
-    Kit.tone(fill, th.Accent, th.AccentLight, 0)
-    self.Intro, self.IntroWipe, self.IntroLogo, self.IntroTitle = intro, wipe, logo, title
-    self.IntroHint, self.IntroRail, self.IntroFill, self.IntroShade = hint, rail, fill, shade
-    self.IntroParts = { wipe, shade, logo, title, hint, rail, fill }
-    intro.Activated:Connect(function()
+    local Rail = New("Frame", {
+        Name = "Rail", BackgroundColor3 = Palette.Line, AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0.5, 66), ZIndex = 3, Children = { Corner(0, 1) },
+    }, Intro)
+    local Fill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), Children = { Corner(0, 1) } }, Rail)
+    Kit.Tone(Fill, Palette.Accent, Palette.AccentLight, 0)
+    self.Intro, self.IntroWipe, self.IntroLogo, self.IntroTitle = Intro, Wipe, Logo, Title
+    self.IntroHint, self.IntroRail, self.IntroFill, self.IntroShade = Hint, Rail, Fill, Shade
+    self.IntroParts = { Wipe, Shade, Logo, Title, Hint, Rail, Fill }
+    Intro.Activated:Connect(function()
         self:StopIntro()
         if self.OnIntroFinished then self.OnIntroFinished() end
     end)
 end
-function WindowMT:PrepareIntro(offset)
+
+function WindowMT:PrepareIntro(Offset: any)
     if not self.Intro then self:BuildIntro() end
     self:StopIntro()
-    local th = self:Theme()
+    local Palette = self:Theme()
     self.IntroWipe.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, th.AccentDark), ColorSequenceKeypoint.new(0.45, th.AccentDark),
-        ColorSequenceKeypoint.new(0.488, th.Accent), ColorSequenceKeypoint.new(0.496, th.AccentLight),
-        ColorSequenceKeypoint.new(0.504, th.Accent), ColorSequenceKeypoint.new(0.56, Theme.mix(th.Body, th.Accent, 0.22)),
-        ColorSequenceKeypoint.new(0.72, th.Body), ColorSequenceKeypoint.new(1, th.Body),
+        ColorSequenceKeypoint.new(0, Palette.AccentDark), ColorSequenceKeypoint.new(0.45, Palette.AccentDark),
+        ColorSequenceKeypoint.new(0.488, Palette.Accent), ColorSequenceKeypoint.new(0.496, Palette.AccentLight),
+        ColorSequenceKeypoint.new(0.504, Palette.Accent), ColorSequenceKeypoint.new(0.56, Theme.Mix(Palette.Body, Palette.Accent, 0.22)),
+        ColorSequenceKeypoint.new(0.72, Palette.Body), ColorSequenceKeypoint.new(1, Palette.Body),
     })
-    self.IntroWipe.Offset = Vector2.new(offset, 0)
+    self.IntroWipe.Offset = Vector2.new(Offset, 0)
     self.IntroLogo.ImageTransparency, self.IntroLogo.Size = 1, UDim2.fromOffset(80, 80)
     self.IntroTitle.TextTransparency, self.IntroTitle.Position = 1, UDim2.new(0.5, 0, 0.5, 42)
     self.IntroHint.TextTransparency, self.IntroShade.BackgroundTransparency = 1, 1
@@ -293,6 +311,7 @@ function WindowMT:PrepareIntro(offset)
     self.Intro.Visible = true
     return self.IntroToken
 end
+
 function WindowMT:SealIntro()
     if self.Lite or not self.Body then return end
     if self.Minimized or self.Minimizing then
@@ -300,68 +319,71 @@ function WindowMT:SealIntro()
         if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
         return
     end
-    local token = self:PrepareIntro(1.1)
+    local Token = self:PrepareIntro(1.1)
     Motor.Tween(self.IntroWipe, { Offset = Vector2.new(-1.1, 0) }, 0.22, "Sine.InOut")
     task.delay(0.26, function()
-        if token == self.IntroToken and not self.UIVisible then self:StopIntro() end
+        if Token == self.IntroToken and not self.UIVisible then self:StopIntro() end
     end)
 end
-function WindowMT:PlayIntro(quick)
+
+function WindowMT:PlayIntro(Quick: any)
     if self.Lite or not self.Body or not self.HomeTab then return end
     if self.Minimized then
         if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
         return
     end
-    local token = self:PrepareIntro(-1.1)
-    local function stopped() return token ~= self.IntroToken or self.Cleaned or not self.UIVisible or self.Lite end
+    local Token = self:PrepareIntro(-1.1)
+    local function Stopped() return Token ~= self.IntroToken or self.Cleaned or not self.UIVisible or self.Lite end
     task.spawn(function()
-        if not quick then
+        if not Quick then
             Motor.Tween(self.IntroShade, { BackgroundTransparency = 0 }, 0.6, "Sine.InOut")
             Motor.Tween(self.IntroLogo, { ImageTransparency = 0 }, 0.45, "Sine.InOut")
             Motor.Tween(self.IntroLogo, { Size = UDim2.fromOffset(92, 92) }, 0.7, "Quint.Out")
             task.wait(0.14)
-            if stopped() then return end
+            if Stopped() then return end
             Motor.Tween(self.IntroTitle, { TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 36) }, 0.5, "Quint.Out")
             Motor.Tween(self.IntroRail, { BackgroundTransparency = 0.6, Size = UDim2.fromOffset(96, 2) }, 0.5, "Quint.Out")
             Motor.Tween(self.IntroFill, { Size = UDim2.fromScale(1, 1) }, 0.9, "Quint.InOut")
             Motor.Tween(self.IntroHint, { TextTransparency = 0.55 }, 0.5, "Sine.Out")
             task.wait(0.95)
-            if stopped() then return end
+            if Stopped() then return end
             Motor.Tween(self.IntroLogo, { ImageTransparency = 1, Size = UDim2.fromOffset(98, 98) }, 0.22, "Sine.In")
             Motor.Tween(self.IntroTitle, { TextTransparency = 1 }, 0.18, "Sine.In")
             Motor.Tween(self.IntroHint, { TextTransparency = 1 }, 0.18, "Sine.In")
             Motor.Tween(self.IntroShade, { BackgroundTransparency = 1 }, 0.4, "Sine.InOut")
-            for _, bar in ipairs({ self.IntroRail, self.IntroFill }) do Motor.Tween(bar, { BackgroundTransparency = 1 }, 0.18, "Sine.In") end
+            for _, v in ipairs({ self.IntroRail, self.IntroFill }) do Motor.Tween(v, { BackgroundTransparency = 1 }, 0.18, "Sine.In") end
             task.wait(0.16)
-            if stopped() then return end
+            if Stopped() then return end
         end
-        local duration = quick and 0.42 or 0.75
-        Motor.Tween(self.IntroWipe, { Offset = Vector2.new(1.1, 0) }, duration, "Sine.InOut")
-        task.wait(duration)
-        if token == self.IntroToken then
+        local Duration = Quick and 0.42 or 0.75
+        Motor.Tween(self.IntroWipe, { Offset = Vector2.new(1.1, 0) }, Duration, "Sine.InOut")
+        task.wait(Duration)
+        if Token == self.IntroToken then
             self:StopIntro()
             if self.OnIntroFinished then self.OnIntroFinished() end
         end
     end)
 end
-function WindowMT:Reveal(fromHidden)
+
+function WindowMT:Reveal(FromHidden: any)
     Motor.Finish(self.Body)
     Motor.CancelAll(self.Curtain)
     self.Curtain.Visible = false
     self.Body.BackgroundTransparency = self.Save:Get("_opt_UITransparency", 0)
-    local pos = self.Body.Position
+    local Position = self.Body.Position
     self.Body.Visible = true
     if self.Lite or self.Minimized or self.Minimizing then
         Motor.CancelAll(self.Body)
-        self.Body.Position = pos
+        self.Body.Position = Position
         if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
     else
-        self:PlayIntro(fromHidden)
-        self.Body.Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset + 12)
-        Motor.Tween(self.Body, { Position = pos }, 0.35, "Quint.Out")
+        self:PlayIntro(FromHidden)
+        self.Body.Position = UDim2.new(Position.X.Scale, Position.X.Offset, Position.Y.Scale, Position.Y.Offset + 12)
+        Motor.Tween(self.Body, { Position = Position }, 0.35, "Quint.Out")
     end
-    if self.OnReveal then self:OnReveal(fromHidden) end
+    if self.OnReveal then self:OnReveal(FromHidden) end
 end
+
 function WindowMT:PresentUI()
     self.ToggleClose.Visible = true
     self.ToggleLogo.Visible = true
@@ -371,91 +393,95 @@ function WindowMT:PresentUI()
     self:Reveal(false)
     self:ScheduleRefreshAllLayouts()
 end
-local function resolveIcon(icon)
-    if type(icon) == "number" then return "rbxassetid://" .. tostring(icon) end
-    if type(icon) ~= "string" or icon == "" then return "" end
-    return IconMapping[icon] or Kit.Icons[icon] or (icon:find("rbx", 1, true) and icon) or ""
+
+function Tabs:ResolveIcon(Icon: any)
+    if type(Icon) == "number" then return "rbxassetid://" .. tostring(Icon) end
+    if type(Icon) ~= "string" or Icon == "" then return "" end
+    return IconMapping[Icon] or Kit.Icons[Icon] or (Icon:find("rbx", 1, true) and Icon) or ""
 end
-local function newPage(Window, name)
-    return h("ScrollingFrame", {
-        Name = name or "TabPage", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, 0), ZIndex = 2,
+
+local function NewPage(Owner: any, Name: string?)
+    return New("ScrollingFrame", {
+        Name = Name or "TabPage", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, 0), ZIndex = 2,
         CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollBarThickness = 0,
         ScrollBarImageTransparency = 1, ScrollingDirection = Enum.ScrollingDirection.X,
         ElasticBehavior = Enum.ElasticBehavior.WhenScrollable, Visible = false,
         Children = {
-            h("UIListLayout", {
+            New("UIListLayout", {
                 FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder,
                 HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 18),
             }),
         },
-    }, Window.Container)
+    }, Owner.Container)
 end
-local function fitTab(Tab, Content, label, hasIcon)
-    local natural = math.ceil(measureText(label.Text, label.TextSize, label.Font))
-    local width = TAB_PAD * 2 + (hasIcon and TAB_ICON + TAB_GAP or 0) + natural
-    label.Size = UDim2.new(0, natural, 1, 0)
-    Content.Size = UDim2.fromOffset(width, TAB_H)
-    Tab.Size = UDim2.fromOffset(width, TAB_H)
+
+local function FitTab(Tab: any, Content: any, Label: TextLabel, HasIcon: any)
+    local Natural = math.ceil(Window:MeasureText(Label.Text, Label.TextSize, Label.Font))
+    local Width = TabPad * 2 + (HasIcon and TabIcon + TabGap or 0) + Natural
+    Label.Size = UDim2.new(0, Natural, 1, 0)
+    Content.Size = UDim2.fromOffset(Width, TabHeight)
+    Tab.Size = UDim2.fromOffset(Width, TabHeight)
 end
-function WindowMT:AddTab(title, icon, condition)
-    if type(title) == "table" then
-        local cfg = title
-        title = cfg.Name or cfg.Title or cfg[1] or "Tab"
-        icon = cfg.Icon or cfg[2] or icon
-        condition = cfg.Condition or condition
+
+function WindowMT:AddTab(Title: any, Icon: any, Condition: any)
+    if type(Title) == "table" then
+        local Config = Title
+        Title = Config.Name or Config.Title or Config[1] or "Tab"
+        Icon = Config.Icon or Config[2] or Icon
+        Condition = Config.Condition or Condition
     end
-    if not checkCondition(condition) then return Dummy end
-    local theme = self:Theme()
-    local iconId = resolveIcon(icon)
-    local Tab = h("TextButton", {
-        Name = "Tab", BackgroundColor3 = theme.Card, BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Text = "",
-        Size = UDim2.fromOffset(TAB_PAD * 2, TAB_H), AutomaticSize = Enum.AutomaticSize.None, LayoutOrder = #self.Tabs + 1, ZIndex = 4,
-        Children = { corner(Theme.Radius.Tile) },
+    if not Shared:CheckCondition(Condition) then return Dummy end
+    local Palette = self:Theme()
+    local IconId = Tabs:ResolveIcon(Icon)
+    local Tab = New("TextButton", {
+        Name = "Tab", BackgroundColor3 = Palette.Card, BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Text = "",
+        Size = UDim2.fromOffset(TabPad * 2, TabHeight), AutomaticSize = Enum.AutomaticSize.None, LayoutOrder = #self.Tabs + 1, ZIndex = 4,
+        Children = { Corner(Theme.Radius.Tile) },
     })
-    local Content = h("Frame", {
-        Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromOffset(TAB_PAD * 2, TAB_H),
+    local Content = New("Frame", {
+        Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromOffset(TabPad * 2, TabHeight),
         AutomaticSize = Enum.AutomaticSize.None, ZIndex = 5,
         Children = {
-            h("UIListLayout", {
+            New("UIListLayout", {
                 FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
                 HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, TAB_GAP),
+                Padding = UDim.new(0, TabGap),
             }),
-            h("UIPadding", { PaddingLeft = UDim.new(0, TAB_PAD), PaddingRight = UDim.new(0, TAB_PAD) }),
+            New("UIPadding", { PaddingLeft = UDim.new(0, TabPad), PaddingRight = UDim.new(0, TabPad) }),
         },
     }, Tab)
-    local Rail = h("Frame", {
+    local Rail = New("Frame", {
         Name = "Rail", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 2,
     }, Tab)
-    local tabIcon
-    if iconId ~= "" then
-        tabIcon = Kit.icon(Content, iconId, TAB_ICON, WHITE, { Name = "TabIcon", LayoutOrder = 1, ZIndex = 5, AutomaticSize = Enum.AutomaticSize.None })
+    local IconLabel
+    if IconId ~= "" then
+        IconLabel = Kit.Icon(Content, IconId, TabIcon, White, { Name = "TabIcon", LayoutOrder = 1, ZIndex = 5, AutomaticSize = Enum.AutomaticSize.None })
     end
-    local tabLabel = tlabel(title, {
-        Name = "TabTitle", Font = Enum.Font.GothamBold, TextSize = 15, Color = theme.SubText,
+    local TabLabel = Tlabel(Title, {
+        Name = "TabTitle", Font = Enum.Font.GothamBold, TextSize = 15, Color = Palette.SubText,
         Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.None, LayoutOrder = 2, ZIndex = 5, Parent = Content,
     })
-    local function refit() fitTab(Tab, Content, tabLabel, tabIcon ~= nil) end
-    refit()
-    for _, prop in ipairs({ "Text", "Font", "TextSize" }) do
-        tabLabel:GetPropertyChangedSignal(prop):Connect(refit)
+    local function Refit() FitTab(Tab, Content, TabLabel, IconLabel ~= nil) end
+    Refit()
+    for _, v in ipairs({ "Text", "Font", "TextSize" }) do
+        TabLabel:GetPropertyChangedSignal(v):Connect(Refit)
     end
     Tab.Parent = self.TabScroll
-    local Page = newPage(self)
+    local Page = NewPage(self)
     local TabObj = setmetatable({}, TabMT)
     TabObj.Window = self
-    TabObj.Title = title
+    TabObj.Title = Title
     TabObj.Button = Tab
     TabObj.Rail = Rail
     TabObj.Shown = "idle"
     TabObj.ScrollFrame = Page
-    TabObj.Icon = tabIcon
-    TabObj.IconId = iconId
-    TabObj.Label = tabLabel
+    TabObj.Icon = IconLabel
+    TabObj.IconId = IconId
+    TabObj.Label = TabLabel
     TabObj.Sections = {}
     table.insert(self.Tabs, TabObj)
     self.PageOwner[Page] = TabObj
-    local function PaintTabHover(Hovered)
+    local function PaintTabHover(Hovered: any)
         if TabObj.Shown == "active" then return end
         local CurrentTheme = self:Theme()
         Motor.Tween(Tab, {
@@ -475,166 +501,182 @@ function WindowMT:AddTab(title, icon, condition)
     if self.LayoutHeader then task.defer(function() self:LayoutHeader() end) end
     return TabObj
 end
+
 function WindowMT:BumpAction()
-    self.Stats.actions = self.Stats.actions + 1
+    self.Stats.actions += 1
 end
-function WindowMT:TrackActive(info)
-    table.insert(self.ActiveFns, info)
+
+function WindowMT:TrackActive(Info: any)
+    table.insert(self.ActiveFns, Info)
     self:ActiveChanged()
-    return info
+    return Info
 end
+
 function WindowMT:ActiveChanged()
     if self.OnActiveChanged then self:OnActiveChanged() end
 end
-local function pluralFunctions(count)
-    return count .. (count == 1 and " function" or " functions")
+
+local function PluralFunctions(Count: number): string
+    return Count .. (Count == 1 and " function" or " functions")
 end
-function WindowMT:IsBulkOffEligible(info)
-    return info.BulkOff ~= false
+
+function WindowMT:IsBulkOffEligible(Info: any): boolean
+    return Info.BulkOff ~= false
 end
+
 function WindowMT:TurnAllOff()
-    local running = {}
-    for _, fn in ipairs(self.ActiveFns) do
-        local ok, on = pcall(fn.Get)
-        if ok and on and self:IsBulkOffEligible(fn) then running[#running + 1] = fn end
+    local Running = {}
+    for _, v in ipairs(self.ActiveFns) do
+        local Passed, Enabled = pcall(v.Get)
+        if Passed and Enabled and self:IsBulkOffEligible(v) then Running[#Running + 1] = v end
     end
-    if #running == 0 then return 0 end
-    for _, fn in ipairs(running) do pcall(fn.Set, false) end
-    self.TurnedOff = running
+    if #Running == 0 then return 0 end
+    for _, v in ipairs(Running) do pcall(v.Set, false) end
+    self.TurnedOff = Running
     self.Library:Notify({
-        Title = "Active Functions", Description = "Turned off " .. pluralFunctions(#running) .. ".", Icon = "power",
+        Title = "Active Functions", Description = "Turned off " .. PluralFunctions(#Running) .. ".", Icon = "power",
         Buttons = { { Text = "Undo", Callback = function() self:RestoreActive() end } },
     }, { Time = 8 })
     self:ActiveChanged()
-    return #running
+    return #Running
 end
+
 function WindowMT:RestoreActive()
-    local list = self.TurnedOff
+    local List = self.TurnedOff
     self.TurnedOff = nil
-    local restored = 0
-    for _, fn in ipairs(list or {}) do
-        local ok, on = pcall(fn.Get)
-        if ok and not on then
-            pcall(fn.Set, true)
-            restored = restored + (1)
+    local Restored = 0
+    for _, v in ipairs(List or {}) do
+        local Passed, Enabled = pcall(v.Get)
+        if Passed and not Enabled then
+            pcall(v.Set, true)
+            Restored +=  1
         end
     end
-    if restored > 0 then
-        self.Library:Notify({ Title = "Active Functions", Description = "Switched " .. pluralFunctions(restored) .. " back on.", Icon = "power" }, { Time = 2 })
+    if Restored > 0 then
+        self.Library:Notify({ Title = "Active Functions", Description = "Switched " .. PluralFunctions(Restored) .. " back on.", Icon = "power" }, { Time = 2 })
     end
     self:ActiveChanged()
-    return restored
+    return Restored
 end
-function WindowMT:Track(connection)
-    if connection then table.insert(self.Connections, connection) end
-    return connection
+
+function WindowMT:Track(Connection: any)
+    if Connection then table.insert(self.Connections, Connection) end
+    return Connection
 end
-function WindowMT:Bind(signal, fn)
-    return self:Track(signal:Connect(fn))
+
+function WindowMT:Bind(Signal: any, Callback: (...any) -> ...any)
+    return self:Track(Signal:Connect(Callback))
 end
+
 function WindowMT:Cleanup()
     if self.Cleaned then return end
     self.Cleaned = true
     self.Destroyed = true
     self:StopIntro()
     if self.Curtain then Motor.CancelAll(self.Curtain) end
-    for _, hook in ipairs(self.CleanupHooks) do pcall(hook) end
+    for _, v in ipairs(self.CleanupHooks) do pcall(v) end
     self.CleanupHooks = {}
-    for _, connection in ipairs(self.Connections) do
-        pcall(connection.Disconnect, connection)
+    for _, v in ipairs(self.Connections) do
+        pcall(v.Disconnect, v)
     end
     self.Connections = {}
     self.Save:Flush()
-    local windows = self.Library.Windows
-    for i = #windows, 1, -1 do
-        if windows[i] == self then table.remove(windows, i) end
+    local Windows = self.Library.Windows
+    for i = #Windows, 1, -1 do
+        if Windows[i] == self then table.remove(Windows, i) end
     end
     self:StopPerf()
     if self.Save and self.Save.Flush then pcall(self.Save.Flush, self.Save) end
     if self.Lite then
-        local anyLite = false
-        for _, other in ipairs(windows) do
-            if other.Lite then anyLite = true end
+        local AnyLite = false
+        for _, v in ipairs(Windows) do
+            if v.Lite then AnyLite = true end
         end
-        Motor.Lite = anyLite
+        Motor.Lite = AnyLite
     end
 end
+
 function WindowMT:DestroyWithSticker()
     if self.DestroyingWithSticker or not self.Body or not self.Body.Parent then return end
     self.DestroyingWithSticker = true
-    local sticker = h("Frame", {
+    local Sticker = New("Frame", {
         Name = "DestroyCrySticker", BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BackgroundTransparency = 1, BorderSizePixel = 0,
         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -12, 0, -14),
         Size = UDim2.fromOffset(44, 44), Rotation = 14, ZIndex = 95, Active = false,
-        Children = { corner(13), stroke(self:Theme().Accent, 0.2, 1.5) },
+        Children = { Corner(13), Stroke(self:Theme().Accent, 0.2, 1.5) },
     }, self.Body)
-    local stickerScale = h("UIScale", { Scale = 0.35 }, sticker)
-    local cryFace = h("TextLabel", {
+    local StickerScale = New("UIScale", { Scale = 0.35 }, Sticker)
+    local CryFace = New("TextLabel", {
         Name = "CryingFace", BackgroundTransparency = 1, BorderSizePixel = 0,
         Size = UDim2.fromScale(1, 1), Text = "😭", Font = Enum.Font.GothamBold,
         TextSize = 28, TextTransparency = 1, TextColor3 = Color3.fromRGB(35, 30, 45),
         TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
         ZIndex = 96, Active = false,
-    }, sticker)
-    Motor.Tween(sticker, {
+    }, Sticker)
+    Motor.Tween(Sticker, {
         Position = UDim2.new(1, -12, 0, 12), Rotation = -7, BackgroundTransparency = 0,
     }, 0.22, "Back.Out")
-    Motor.Tween(stickerScale, { Scale = 1 }, 0.22, "Back.Out")
-    Motor.Tween(cryFace, { TextTransparency = 0 }, 0.12, "Sine.Out")
+    Motor.Tween(StickerScale, { Scale = 1 }, 0.22, "Back.Out")
+    Motor.Tween(CryFace, { TextTransparency = 0 }, 0.12, "Sine.Out")
     task.delay(0.58, function()
         if self.ScreenGui and self.ScreenGui.Parent then self:Destroy() end
     end)
 end
+
 function WindowMT:Destroy()
     if self.ScreenGui and self.ScreenGui.Parent then
         self.ScreenGui:Destroy()
     end
     self:Cleanup()
 end
+
 function TabMT:LayoutColumns()
-    local Window = self.Window
+    local Owner = self.Window
     local Visible = {}
-    for _,S in ipairs(self.Sections) do
-        if S.Scroll.Visible then table.insert(Visible, S) end
+    for _,v in ipairs(self.Sections) do
+        if v.Scroll.Visible then table.insert(Visible, v) end
     end
-    local gap = 18
-    local inset = 12
-    local Available = math.max(Window.ContentW - inset * 2, 1)
-    local fit = math.max(1, math.floor((Available + gap) / (270 + gap)))
-    local columns = math.min(math.max(#Visible, 1), math.min(2, fit))
-    local Width = math.min(math.floor((Available - gap * (columns - 1)) / columns), self.MaxColumn or 440)
-    for _,S in ipairs(Visible) do
-        S.Scroll.Size = UDim2.new(0, Width, 1, 0)
+    local Gap = 18
+    local Inset = 12
+    local Available = math.max(Owner.ContentW - Inset * 2, 1)
+    local Fit = math.max(1, math.floor((Available + Gap) / (270 + Gap)))
+    local Columns = math.min(math.max(#Visible, 1), math.min(2, Fit))
+    local Width = math.min(math.floor((Available - Gap * (Columns - 1)) / Columns), self.MaxColumn or 440)
+    for _,v in ipairs(Visible) do
+        v.Scroll.Size = UDim2.new(0, Width, 1, 0)
     end
 end
+
 function TabMT:LayoutAll()
     self:LayoutColumns()
 end
+
 function TabMT:DefaultPage()
     return self.ScrollFrame
 end
-function TabMT:AddSection(condition)
-    if not checkCondition(condition) then return Dummy end
+
+function TabMT:AddSection(Condition: any)
+    if not Shared:CheckCondition(Condition) then return Dummy end
     self.SectionCalls = (self.SectionCalls or 0) + 1
     if #self.Sections >= 2 then return self.Sections[(self.SectionCalls - 1) % 2 + 1] end
-    local Window = self.Window
-    local theme = Window:Theme()
-    local SectionScroll = h("ScrollingFrame", {
+    local Owner = self.Window
+    local Palette = Owner:Theme()
+    local SectionScroll = New("ScrollingFrame", {
         Name = "SectionScroll", BackgroundTransparency = 1, BorderSizePixel = 0, Active = true,
         Size = UDim2.new(0, 280, 1, 0), LayoutOrder = #self.Sections + 1, ScrollBarThickness = 0,
-        ScrollBarImageColor3 = theme.Line, ScrollBarImageTransparency = 1,
+        ScrollBarImageColor3 = Palette.Line, ScrollBarImageTransparency = 1,
         ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y,
         CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
     }, self.ScrollFrame)
-    local SectionLayout = h("UIListLayout", {
+    local SectionLayout = New("UIListLayout", {
         HorizontalAlignment = Enum.HorizontalAlignment.Left, SortOrder = Enum.SortOrder.LayoutOrder,
         Padding = UDim.new(0, 18),
     }, SectionScroll)
-    h("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 28) }, SectionScroll)
+    New("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 28) }, SectionScroll)
     local SectionObj = setmetatable({}, SectionMT)
     SectionObj.Tab = self
-    SectionObj.Window = Window
+    SectionObj.Window = Owner
     SectionObj.Scroll = SectionScroll
     SectionObj.Layout = SectionLayout
     SectionObj.MenuCount = 0
@@ -642,151 +684,205 @@ function TabMT:AddSection(condition)
     self:LayoutColumns()
     return SectionObj
 end
-function SectionMT:AddMenu(title, condition)
-    local icon, description
-    if type(title) == "table" then
-        local config = title
-        title = config.Title or config.Name or config.Text or "Section"
-        icon = config.Icon
-        description = config.Description or config.Desc
-        if config.Condition ~= nil then condition = config.Condition end
+
+function SectionMT:AddMenu(Title: any, Condition: any)
+    local Icon, Description
+    if type(Title) == "table" then
+        local Config = Title
+        Title = Config.Title or Config.Name or Config.Text or "Section"
+        Icon = Config.Icon
+        Description = Config.Description or Config.Desc
+        if Config.Condition ~= nil then Condition = Config.Condition end
     end
-    if not checkCondition(condition) then return Dummy end
-    local Window = self.Window
-    local theme = Window:Theme()
-    self.MenuCount = self.MenuCount + 1
-    local sectionStroke = stroke(theme.Line, 0.6, 1)
-    h("UIGradient", { Name = "Fade", Rotation = 90, Transparency = NumberSequence.new(0, 1) }, sectionStroke)
-    local Section = h("Frame", {
-        Name = "Section", BackgroundColor3 = theme.Well, BackgroundTransparency = 0.38,
+    if not Shared:CheckCondition(Condition) then return Dummy end
+    local Owner = self.Window
+    local Palette = Owner:Theme()
+    self.MenuCount += 1
+    local SectionStroke = Stroke(Palette.Line, 0.6, 1)
+    New("UIGradient", { Name = "Fade", Rotation = 90, Transparency = NumberSequence.new(0, 1) }, SectionStroke)
+    local Section = New("Frame", {
+        Name = "Section", BackgroundColor3 = Palette.Well, BackgroundTransparency = 0.38,
         BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
         LayoutOrder = self.MenuCount, ClipsDescendants = false,
         Children = {
-            corner(14), sectionStroke,
-            h("UIListLayout", {
+            Corner(14), SectionStroke,
+            New("UIListLayout", {
                 HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder,
                 Padding = UDim.new(0, 8),
             }),
-            Helpers.padding(10, 10, 12, 10),
+            Helpers.Padding(10, 10, 12, 10),
         },
     }, self.Scroll)
-    local hasDescription = type(description) == "string" and description ~= ""
-    local headerHeight = hasDescription and 54 or 38
-    local header = h("Frame", {
+    local HasDescription = type(Description) == "string" and Description ~= ""
+    local HeaderHeight = HasDescription and 54 or 38
+    local HeaderRow = New("Frame", {
         Name = "SectionHeader", BackgroundTransparency = 1, BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, headerHeight), LayoutOrder = -1, ZIndex = 3,
+        Size = UDim2.new(1, 0, 0, HeaderHeight), LayoutOrder = -1, ZIndex = 3,
     }, Section)
-    local iconKey = type(icon) == "string" and string.lower(icon) or nil
-    local iconId = (iconKey and RemoteIconMapping[iconKey]) or resolveIcon(icon) or Kit.Icons.sliders
-    if iconId == "" then iconId = Kit.Icons.sliders end
-    local iconTile, iconImage = Kit.iconTile(Window, header, iconId, 28, {
+    local IconKey = type(Icon) == "string" and string.lower(Icon) or nil
+    local IconId = (IconKey and RemoteIconMapping[IconKey]) or Tabs:ResolveIcon(Icon) or Kit.Icons.sliders
+    if IconId == "" then IconId = Kit.Icons.sliders end
+    local IconTile, IconImage = Kit.IconTile(Owner, HeaderRow, IconId, 28, {
         Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
-        Fill = theme.AccentSoft, Color = theme.AccentLight, Radius = 9, Ratio = 0.56,
+        Fill = Palette.AccentSoft, Color = Palette.AccentLight, Radius = 9, Ratio = 0.56,
     })
-    local iconGradient = h("UIGradient", {
-        Color = ColorSequence.new(theme.AccentSoft, theme.Accent), Rotation = 45,
-    }, iconTile)
-    if iconKey and not RemoteIconMapping[iconKey] and not icon:find("^rbxasset") and not icon:match("^%d+$") then
-        PendingSectionIcons[#PendingSectionIcons + 1] = { Name = iconKey, Image = iconImage }
-        LoadRemoteIcons()
+    local IconGradient = New("UIGradient", {
+        Color = ColorSequence.new(Palette.AccentSoft, Palette.Accent), Rotation = 45,
+    }, IconTile)
+    if IconKey and not RemoteIconMapping[IconKey] and not Icon:find("^rbxasset") and not Icon:match("^%d+$") then
+        PendingSectionIcons[#PendingSectionIcons + 1] = { Name = IconKey, Image = IconImage }
+        Shared:LoadRemoteIcons()
     end
-    local sectionTitle = tlabel(title or "Section", {
-        Name = "SectionTitle", Font = Enum.Font.GothamBold, TextSize = 15, Color = theme.Text,
-        Position = UDim2.new(0, 38, 0, hasDescription and 4 or 0),
-        Size = UDim2.new(1, -42, 0, hasDescription and 21 or headerHeight - 2),
-        VAlign = hasDescription and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
-        Truncate = true, ZIndex = 4, Parent = header,
+    local SectionTitle = Tlabel(Title or "Section", {
+        Name = "SectionTitle", Font = Enum.Font.GothamBold, TextSize = 15, Color = Palette.Text,
+        Position = UDim2.new(0, 38, 0, HasDescription and 4 or 0),
+        Size = UDim2.new(1, -42, 0, HasDescription and 21 or HeaderHeight - 2),
+        VAlign = HasDescription and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
+        Truncate = true, ZIndex = 4, Parent = HeaderRow,
     })
-    local descriptionLabel
-    if hasDescription then
-        descriptionLabel = tlabel(description, {
-            Name = "SectionDescription", Font = Enum.Font.Gotham, TextSize = 11, Color = theme.SubText,
+    local DescriptionLabel
+    if HasDescription then
+        DescriptionLabel = Tlabel(Description, {
+            Name = "SectionDescription", Font = Enum.Font.Gotham, TextSize = 11, Color = Palette.SubText,
             Position = UDim2.new(0, 38, 0, 25), Size = UDim2.new(1, -42, 0, 18),
-            Truncate = true, ZIndex = 4, Parent = header,
+            Truncate = true, ZIndex = 4, Parent = HeaderRow,
         })
     end
-    local underline = h("Frame", {
-        Name = "AccentUnderline", BackgroundColor3 = theme.AccentLight, BackgroundTransparency = 0.48,
+    local Underline = New("Frame", {
+        Name = "AccentUnderline", BackgroundColor3 = Palette.AccentLight, BackgroundTransparency = 0.48,
         BorderSizePixel = 0, Position = UDim2.new(0, 38, 1, -1), Size = UDim2.new(1, -42, 0, 1), ZIndex = 4,
-        Children = { h("UIGradient", { Name = "Fade", Transparency = NumberSequence.new(0, 1) }) },
-    }, header)
-    table.insert(Window.ThemeHooks, function()
+        Children = { New("UIGradient", { Name = "Fade", Transparency = NumberSequence.new(0, 1) }) },
+    }, HeaderRow)
+    table.insert(Owner.ThemeHooks, function()
         if not Section.Parent then return end
-        local current = Window:Theme()
-        Section.BackgroundColor3 = current.Well
-        sectionStroke.Color = current.Line
-        iconTile.BackgroundColor3 = current.AccentSoft
-        iconGradient.Color = ColorSequence.new(current.AccentSoft, current.Accent)
-        iconImage.ImageColor3 = current.AccentLight
-        sectionTitle.TextColor3 = current.Text
-        if descriptionLabel then descriptionLabel.TextColor3 = current.SubText end
-        underline.BackgroundColor3 = current.AccentLight
+        local Current = Owner:Theme()
+        Section.BackgroundColor3 = Current.Well
+        SectionStroke.Color = Current.Line
+        IconTile.BackgroundColor3 = Current.AccentSoft
+        IconGradient.Color = ColorSequence.new(Current.AccentSoft, Current.Accent)
+        IconImage.ImageColor3 = Current.AccentLight
+        SectionTitle.TextColor3 = Current.Text
+        if DescriptionLabel then DescriptionLabel.TextColor3 = Current.SubText end
+        Underline.BackgroundColor3 = Current.AccentLight
     end)
     local MenuObj = setmetatable({}, MenuMT)
     MenuObj.Section = self
-    MenuObj.Window = Window
-    MenuObj.Title = title
+    MenuObj.Window = Owner
+    MenuObj.Title = Title
     MenuObj.Frame = Section
     MenuObj.InnerSection = Section
     return MenuObj
 end
-function SectionMT:addSubTab(name, condition)
-    if type(name) == "table" then name = name.Name or name.Title or "SubTab" end
-    local sec = self:AddMenu(name or "Main", condition)
-    return sec
+
+function SectionMT:addSubTab(Name: any, Condition: any)
+    if type(Name) == "table" then Name = Name.Name or Name.Title or "SubTab" end
+    local Section = self:AddMenu(Name or "Main", Condition)
+    return Section
 end
-local function resolveSave(self, savekey)
-    if not savekey then return nil end
-    self.Window.Save:RegisterKey(savekey)
-    return self.Window.Save:Get(savekey, nil)
+
+function Tabs:ResolveSave(self, Savekey: string?)
+    if not Savekey then return nil end
+    self.Window.Save:RegisterKey(Savekey)
+    return self.Window.Save:Get(Savekey, nil)
 end
-local function registerControl(self, savekey, control)
-    if savekey then self.Window.Save:RegisterControl(savekey, control) end
+
+function Tabs:RegisterControl(self, Savekey: string?, Control: any)
+    if Savekey then self.Window.Save:RegisterControl(Savekey, Control) end
 end
-function MenuMT:addSubMenu(title, condition)
-    if type(title) == "table" then
-        local Config = title
-        title = Config.Name or Config.Title or Config.Text or "SubMenu"
-        condition = Config.Condition or condition
+
+function MenuMT:CreateSubMenu(Title: any, State: any)
+    local IsFirst = #State.Pages == 0
+    local Page = New("Frame", {
+        Name = "MenuSubPage", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = #State.Pages + 1, Visible = IsFirst,
+        Children = { Helpers.ListLayout(8, false, Enum.HorizontalAlignment.Left) },
+    }, self.Frame)
+    local PageScale = New("UIScale", { Scale = 1 }, Page)
+    local Button = New("TextButton", {
+        Name = "MenuSubTab", BackgroundColor3 = self.Window:Theme().Card, BackgroundTransparency = 1,
+        BorderSizePixel = 0, AutoButtonColor = false, Text = Title, TextColor3 = self.Window:Theme().SubText,
+        Font = Enum.Font.GothamBold, TextSize = 12, Size = UDim2.fromOffset(120, 28),
+        AutomaticSize = Enum.AutomaticSize.None, TextTruncate = Enum.TextTruncate.AtEnd,
+        LayoutOrder = #State.Pages + 1, ZIndex = 6,
+        Children = { Corner(5), Helpers.Padding(8, 0, 8, 0) },
+    }, State.Scroll)
+    local Entry = { Page = Page, Button = Button, Title = Title, Scale = PageScale }
+    table.insert(State.Pages, Entry)
+    State.LayoutTabs()
+    Button.Activated:Connect(function() State.Select(Entry, true) end)
+    Button.MouseEnter:Connect(function()
+        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 0.72 }, 0.14, "Quad.Out") end
+    end)
+    Button.MouseLeave:Connect(function()
+        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 1 }, 0.14, "Quad.Out") end
+    end)
+    if IsFirst then
+        for _, v in ipairs(self.Frame:GetChildren()) do
+            if v:IsA("GuiObject") and v ~= State.Bar and v ~= Page and v.Name ~= "SectionHeader" then
+                v.Parent = Page
+            end
+        end
+        State.Select(Entry, false)
+        self.InnerSection = Page
+        self.SubMenuSelect = function() State.Select(State.Pages[1], false) end
+        for _, v in ipairs(self.Window.SearchRegistry) do
+            if v.sectionFrame == self.Frame then v.SubMenuSelect = self.SubMenuSelect end
+        end
     end
-    if not checkCondition(condition) then return Dummy end
+    local SubMenu = setmetatable({}, MenuMT)
+    SubMenu.Section = self.Section
+    SubMenu.Window = self.Window
+    SubMenu.Title = self.Title .. " / " .. Title
+    SubMenu.Frame = self.Frame
+    SubMenu.InnerSection = Page
+    SubMenu.SubMenuSelect = function() State.Select(Entry, false) end
+    return SubMenu
+end
+
+function MenuMT:addSubMenu(Title: any, Condition: any)
+    if type(Title) == "table" then
+        local Config = Title
+        Title = Config.Name or Config.Title or Config.Text or "SubMenu"
+        Condition = Config.Condition or Condition
+    end
+    if not Shared:CheckCondition(Condition) then return Dummy end
     local State = self.SubMenuState
     if not State then
         State = { Pages = {} }
         self.SubMenuState = State
-        local Window = self.Window
-        local Theme = Window:Theme()
-        State.BarStroke = stroke(Theme.Line, 0.58, 1)
-        State.Bar = h("Frame", {
+        local Owner = self.Window
+        local Theme = Owner:Theme()
+        State.BarStroke = Stroke(Theme.Line, 0.58, 1)
+        State.Bar = New("Frame", {
             Name = "MenuSubMenuBar", BackgroundColor3 = Theme.Well, BackgroundTransparency = 0.28,
             BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 0, ZIndex = 4,
-            Children = { corner(6), State.BarStroke },
+            Children = { Corner(6), State.BarStroke },
         }, self.Frame)
-        State.Scroll = h("ScrollingFrame", {
+        State.Scroll = New("ScrollingFrame", {
             Name = "MenuSubMenuScroll", BackgroundTransparency = 1, BorderSizePixel = 0, Active = true,
             Size = UDim2.new(1, 0, 1, 0), ScrollBarThickness = 0, ScrollBarImageTransparency = 1,
             ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X,
             CanvasSize = UDim2.new(), ClipsDescendants = true, ZIndex = 5,
             Children = {
-                h("UIListLayout", {
+                New("UIListLayout", {
                     FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
                     HorizontalAlignment = Enum.HorizontalAlignment.Left, SortOrder = Enum.SortOrder.LayoutOrder,
                     Padding = UDim.new(0, 5),
                 }),
-                Helpers.padding(3, 3, 3, 3),
+                Helpers.Padding(3, 3, 3, 3),
             },
         }, State.Bar)
         State.LayoutTabs = function()
             local Count = #State.Pages
             if Count == 0 then return end
-            local Scale = math.max(Window.UIScale.Scale, 0.01)
+            local Scale = math.max(Owner.UIScale.Scale, 0.01)
             local Available = State.Scroll.AbsoluteSize.X / Scale - 8 - 5 * (Count - 1)
             local Width = math.clamp(Available / Count, 104, 196)
-            for _, E in ipairs(State.Pages) do E.Button.Size = UDim2.fromOffset(Width, 28) end
+            for _, v in ipairs(State.Pages) do v.Button.Size = UDim2.fromOffset(Width, 28) end
         end
-        State.Reveal = function(Entry, Animate)
+        State.Reveal = function(Entry, Animate: boolean?)
             local Scroll = State.Scroll
-            local Scale = math.max(Window.UIScale.Scale, 0.01)
+            local Scale = math.max(Owner.UIScale.Scale, 0.01)
             local Left = (Entry.Button.AbsolutePosition.X - Scroll.AbsolutePosition.X) / Scale
             local Width = Entry.Button.AbsoluteSize.X / Scale
             local View = Scroll.AbsoluteSize.X / Scale
@@ -803,31 +899,31 @@ function MenuMT:addSubMenu(title, condition)
                 end
             end
         end
-        State.Select = function(Active, Animate)
+        State.Select = function(Active, Animate: boolean?)
             if not Active then return end
             local Previous = State.Active
             State.Active = Active
-            local CurrentTheme = Window:Theme()
-            for _, E in ipairs(State.Pages) do
-                local IsActive = E == Active
-                E.Page.Visible = IsActive
-                Motor.CancelAll(E.Scale)
+            local CurrentTheme = Owner:Theme()
+            for _, v in ipairs(State.Pages) do
+                local IsActive = v == Active
+                v.Page.Visible = IsActive
+                Motor.CancelAll(v.Scale)
                 if IsActive and Animate and Previous ~= Active then
-                    E.Scale.Scale = 0.975
-                    Motor.Tween(E.Scale, { Scale = 1 }, Window.Lite and 0.16 or 0.24, "Quint.Out")
+                    v.Scale.Scale = 0.975
+                    Motor.Tween(v.Scale, { Scale = 1 }, Owner.Lite and 0.16 or 0.24, "Quint.Out")
                 else
-                    E.Scale.Scale = 1
+                    v.Scale.Scale = 1
                 end
                 local BackgroundTransparency = IsActive and 0.08 or 1
                 local BackgroundColor = IsActive and CurrentTheme.AccentSoft or CurrentTheme.Card
                 local TextColor = IsActive and CurrentTheme.Text or CurrentTheme.SubText
                 if Animate then
-                    Motor.Tween(E.Button, {
+                    Motor.Tween(v.Button, {
                         BackgroundColor3 = BackgroundColor, BackgroundTransparency = BackgroundTransparency,
                         TextColor3 = TextColor,
                     }, 0.18, "Quad.Out")
                 else
-                    Motor.Set(E.Button, {
+                    Motor.Set(v.Button, {
                         BackgroundColor3 = BackgroundColor, BackgroundTransparency = BackgroundTransparency,
                         TextColor3 = TextColor,
                     })
@@ -839,63 +935,16 @@ function MenuMT:addSubMenu(title, condition)
             State.LayoutTabs()
             if State.Active then State.Reveal(State.Active, false) end
         end)
-        table.insert(Window.ThemeHooks, function()
+        table.insert(Owner.ThemeHooks, function()
             if not self.Frame.Parent then return end
-            local CurrentTheme = Window:Theme()
+            local CurrentTheme = Owner:Theme()
             State.Select(State.Active, false)
             State.Bar.BackgroundColor3 = CurrentTheme.Well
             State.BarStroke.Color = CurrentTheme.Line
         end)
     end
-    local IsFirst = #State.Pages == 0
-    local Page = h("Frame", {
-        Name = "MenuSubPage", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = #State.Pages + 1, Visible = IsFirst,
-        Children = { Helpers.listLayout(8, false, Enum.HorizontalAlignment.Left) },
-    }, self.Frame)
-    local PageScale = h("UIScale", { Scale = 1 }, Page)
-    local Button = h("TextButton", {
-        Name = "MenuSubTab", BackgroundColor3 = self.Window:Theme().Card, BackgroundTransparency = 1,
-        BorderSizePixel = 0, AutoButtonColor = false, Text = title, TextColor3 = self.Window:Theme().SubText,
-        Font = Enum.Font.GothamBold, TextSize = 12, Size = UDim2.fromOffset(120, 28),
-        AutomaticSize = Enum.AutomaticSize.None, TextTruncate = Enum.TextTruncate.AtEnd,
-        LayoutOrder = #State.Pages + 1, ZIndex = 6,
-        Children = { corner(5), Helpers.padding(8, 0, 8, 0) },
-    }, State.Scroll)
-    local Entry = { Page = Page, Button = Button, Title = title, Scale = PageScale }
-    table.insert(State.Pages, Entry)
-    State.LayoutTabs()
-    Button.Activated:Connect(function() State.Select(Entry, true) end)
-    Button.MouseEnter:Connect(function()
-        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 0.72 }, 0.14, "Quad.Out") end
-    end)
-    Button.MouseLeave:Connect(function()
-        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 1 }, 0.14, "Quad.Out") end
-    end)
-    if IsFirst then
-        for _, C in ipairs(self.Frame:GetChildren()) do
-            if C:IsA("GuiObject") and C ~= State.Bar and C ~= Page and C.Name ~= "SectionHeader" then
-                C.Parent = Page
-            end
-        end
-        State.Select(Entry, false)
-        self.InnerSection = Page
-        self.SubMenuSelect = function() State.Select(State.Pages[1], false) end
-        for _, E in ipairs(self.Window.SearchRegistry) do
-            if E.sectionFrame == self.Frame then E.SubMenuSelect = self.SubMenuSelect end
-        end
-    end
-    local SubMenu = setmetatable({}, MenuMT)
-    SubMenu.Section = self.Section
-    SubMenu.Window = self.Window
-    SubMenu.Title = self.Title .. " / " .. title
-    SubMenu.Frame = self.Frame
-    SubMenu.InnerSection = Page
-    SubMenu.SubMenuSelect = function() State.Select(Entry, false) end
+    local SubMenu = self:CreateSubMenu(Title, State)
     return SubMenu
 end
-return {
-    registerControl = registerControl,
-    resolveIcon = resolveIcon,
-    resolveSave = resolveSave,
-}
+
+return Tabs

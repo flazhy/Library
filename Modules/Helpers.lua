@@ -1,214 +1,237 @@
 local Library = ...
+local Services = Library.Services
 local Theme = Library.Theme
+
 local Helpers = {}
-local TextService = game:GetService("TextService")
-local PURPLE = Theme.Themes.Purple
-local function C(r, g, b) return Color3.fromRGB(r, g, b) end
-Helpers.C = C
+local Purple = Theme.Themes.Purple
+
+local function Rgb(Red: any, Green: any, Second: any) return Color3.fromRGB(Red, Green, Second) end
+
+Helpers.Rgb = Rgb
 Helpers.KeepFont = setmetatable({}, { __mode = "k" })
-function Helpers.Hex(str, fallback)
-    fallback = fallback or PURPLE.AccentLight
-    if typeof(str) == "Color3" then return str end
-    if type(str) ~= "string" then return fallback end
-    str = str:gsub("#", ""):gsub("%s+", "")
-    if #str == 6 then
-        local r = tonumber(str:sub(1, 2), 16)
-        local g = tonumber(str:sub(3, 4), 16)
-        local b = tonumber(str:sub(5, 6), 16)
-        if r and g and b then return C(r, g, b) end
+
+function Helpers.Hex(Text: any, Fallback: any)
+    Fallback = Fallback or Purple.AccentLight
+    if typeof(Text) == "Color3" then return Text end
+    if type(Text) ~= "string" then return Fallback end
+    Text = Text:gsub("#", ""):gsub("%s+", "")
+    if #Text == 6 then
+        local Red = tonumber(Text:sub(1, 2), 16)
+        local Green = tonumber(Text:sub(3, 4), 16)
+        local Second = tonumber(Text:sub(5, 6), 16)
+        if Red and Green and Second then return Rgb(Red, Green, Second) end
     end
-    return fallback
+    return Fallback
 end
-function Helpers.ToHex(color)
+
+function Helpers.ToHex(Color: Color3): string
     return string.format("#%02X%02X%02X",
-        math.clamp(math.floor(color.R * 255 + 0.5), 0, 255),
-        math.clamp(math.floor(color.G * 255 + 0.5), 0, 255),
-        math.clamp(math.floor(color.B * 255 + 0.5), 0, 255))
+        math.clamp(math.floor(Color.R * 255 + 0.5), 0, 255),
+        math.clamp(math.floor(Color.G * 255 + 0.5), 0, 255),
+        math.clamp(math.floor(Color.B * 255 + 0.5), 0, 255))
 end
-local GUI_BASES = {
+
+local GuiBases = {
     Frame = true, TextLabel = true, TextButton = true, TextBox = true, ImageLabel = true, ImageButton = true,
     ScrollingFrame = true, ViewportFrame = true, CanvasGroup = true, VideoFrame = true,
 }
-local function SetProp(Inst, Prop, Value) Inst[Prop] = Value end
-local function SetProps(Inst, Props)
-    for K, V in pairs(Props) do
-        if K ~= "Children" and K ~= "Parent" then Inst[K] = V end
+
+local function SetProp(Object: Instance, Prop: string, Value: any) Object[Prop] = Value end
+
+local function SetProps(Object: Instance, Props: { [string]: any })
+    for k, v in pairs(Props) do
+        if k ~= "Children" and k ~= "Parent" then Object[k] = v end
     end
 end
-function Helpers.h(class, props, parent)
-    local inst = Instance.new(class)
-    props = props or {}
-    if GUI_BASES[class] and props.BorderSizePixel == nil then inst.BorderSizePixel = 0 end
-    if not pcall(SetProps, inst, props) then
-        for K, V in pairs(props) do
-            if K ~= "Children" and K ~= "Parent" then pcall(SetProp, inst, K, V) end
+
+function Helpers.New(Class: any, Props: { [string]: any }?, Parent: Instance)
+    local Object = Instance.new(Class)
+    Props = Props or {}
+    if GuiBases[Class] and Props.BorderSizePixel == nil then Object.BorderSizePixel = 0 end
+    if not pcall(SetProps, Object, Props) then
+        for k, v in pairs(Props) do
+            if k ~= "Children" and k ~= "Parent" then pcall(SetProp, Object, k, v) end
         end
     end
-    if props.Children then
-        for _, child in ipairs(props.Children) do
-            child.Parent = inst
+    if Props.Children then
+        for _, v in ipairs(Props.Children) do
+            v.Parent = Object
         end
     end
-    inst.Parent = props.Parent or parent
-    return inst
+    Object.Parent = Props.Parent or Parent
+    return Object
 end
-function Helpers.corner(radius, scale)
-    return Helpers.h("UICorner", { CornerRadius = UDim.new(scale or 0, radius or 6) })
+
+function Helpers.Corner(Radius: number?, Scale: any)
+    return Helpers.New("UICorner", { CornerRadius = UDim.new(Scale or 0, Radius or 6) })
 end
-function Helpers.stroke(color, transparency, thickness)
-    return Helpers.h("UIStroke", {
-        Color = color or PURPLE.Accent,
-        Transparency = transparency or 0.7,
-        Thickness = thickness or 1,
+
+function Helpers.Stroke(Color: Color3?, Transparency: number?, Thickness: number?)
+    return Helpers.New("UIStroke", {
+        Color = Color or Purple.Accent,
+        Transparency = Transparency or 0.7,
+        Thickness = Thickness or 1,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     })
 end
-function Helpers.gradient(colors, rotation)
-    local points = {}
-    for i, col in ipairs(colors) do
-        points[i] = ColorSequenceKeypoint.new((i - 1) / math.max(#colors - 1, 1), col)
+
+function Helpers.Gradient(Colors: any, Rotation: number?)
+    local Points = {}
+    for k, v in ipairs(Colors) do
+        Points[k] = ColorSequenceKeypoint.new((k - 1) / math.max(#Colors - 1, 1), v)
     end
-    return Helpers.h("UIGradient", { Color = ColorSequence.new(points), Rotation = rotation or 90 })
+    return Helpers.New("UIGradient", { Color = ColorSequence.new(Points), Rotation = Rotation or 90 })
 end
-function Helpers.padding(top, right, bottom, left)
-    return Helpers.h("UIPadding", {
-        PaddingTop = UDim.new(0, top or 0),
-        PaddingRight = UDim.new(0, right or 0),
-        PaddingBottom = UDim.new(0, bottom or 0),
-        PaddingLeft = UDim.new(0, left or 0),
+
+function Helpers.Padding(Top: any, Right: any, Bottom: any, Left: any)
+    return Helpers.New("UIPadding", {
+        PaddingTop = UDim.new(0, Top or 0),
+        PaddingRight = UDim.new(0, Right or 0),
+        PaddingBottom = UDim.new(0, Bottom or 0),
+        PaddingLeft = UDim.new(0, Left or 0),
     })
 end
-function Helpers.listLayout(padding, horizontal, alignment)
-    return Helpers.h("UIListLayout", {
-        Padding = UDim.new(0, padding or 4),
-        FillDirection = horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
-        HorizontalAlignment = alignment or Enum.HorizontalAlignment.Center,
+
+function Helpers.ListLayout(Padding: any, Horizontal: any, Alignment: any)
+    return Helpers.New("UIListLayout", {
+        Padding = UDim.new(0, Padding or 4),
+        FillDirection = Horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
+        HorizontalAlignment = Alignment or Enum.HorizontalAlignment.Center,
         SortOrder = Enum.SortOrder.LayoutOrder,
     })
 end
-local LABEL_OPTS = {
+
+local LabelOptions = {
     Font = true, TextSize = true, Color = true, Align = true, VAlign = true, Wrapped = true, Rich = true,
     Size = true, Position = true, Anchor = true, ZIndex = true, Truncate = true, Children = true, Parent = true,
 }
-function Helpers.label(text, opts)
-    opts = opts or {}
-    local props = {
+
+function Helpers.Label(Text: string?, Options: { [string]: any }?)
+    Options = Options or {}
+    local Props = {
         BackgroundTransparency = 1,
-        Text = text or "",
-        Font = opts.Font or Enum.Font.Gotham,
-        TextSize = opts.TextSize or 13,
-        TextColor3 = opts.Color or PURPLE.Text,
-        TextXAlignment = opts.Align or Enum.TextXAlignment.Left,
-        TextYAlignment = opts.VAlign or Enum.TextYAlignment.Center,
-        TextWrapped = opts.Wrapped or false,
-        RichText = opts.Rich or false,
+        Text = Text or "",
+        Font = Options.Font or Enum.Font.Gotham,
+        TextSize = Options.TextSize or 13,
+        TextColor3 = Options.Color or Purple.Text,
+        TextXAlignment = Options.Align or Enum.TextXAlignment.Left,
+        TextYAlignment = Options.VAlign or Enum.TextYAlignment.Center,
+        TextWrapped = Options.Wrapped or false,
+        RichText = Options.Rich or false,
     }
-    if opts.Size then props.Size = opts.Size end
-    if opts.Position then props.Position = opts.Position end
-    if opts.Anchor then props.AnchorPoint = opts.Anchor end
-    if opts.ZIndex then props.ZIndex = opts.ZIndex end
-    if opts.Truncate then props.TextTruncate = Enum.TextTruncate.AtEnd end
-    if opts.Children then props.Children = opts.Children end
-    for k, v in pairs(opts) do
-        if not LABEL_OPTS[k] then props[k] = v end
+    if Options.Size then Props.Size = Options.Size end
+    if Options.Position then Props.Position = Options.Position end
+    if Options.Anchor then Props.AnchorPoint = Options.Anchor end
+    if Options.ZIndex then Props.ZIndex = Options.ZIndex end
+    if Options.Truncate then Props.TextTruncate = Enum.TextTruncate.AtEnd end
+    if Options.Children then Props.Children = Options.Children end
+    for k, v in pairs(Options) do
+        if not LabelOptions[k] then Props[k] = v end
     end
-    return Helpers.h("TextLabel", props, opts.Parent)
+    return Helpers.New("TextLabel", Props, Options.Parent)
 end
-function Helpers.Trim(text)
-    if type(text) ~= "string" then return "" end
-    local trimmed = text:gsub("^%s+", ""):gsub("%s+$", "")
-    return trimmed
+
+function Helpers.Trim(Text: any)
+    if type(Text) ~= "string" then return "" end
+    local Trimmed = Text:gsub("^%s+", ""):gsub("%s+$", "")
+    return Trimmed
 end
-function Helpers.TextHeight(text, font, size, width)
-    if not text or text == "" then return 0 end
-    font = font or Enum.Font.Gotham
-    size = size or 11
-    width = width or 150
-    return TextService:GetTextSize(text, size, font, Vector2.new(width, 10000)).Y
+
+function Helpers.TextHeight(Text: string?, FontFace: any, Size: any, Width: number?)
+    if not Text or Text == "" then return 0 end
+    FontFace = FontFace or Enum.Font.Gotham
+    Size = Size or 11
+    Width = Width or 150
+    return Services.TextService:GetTextSize(Text, Size, FontFace, Vector2.new(Width, 10000)).Y
 end
-local alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-function Helpers.RandomName(len)
-    len = len or 16
-    local out = {}
-    for i = 1, len do
-        local r = math.random(1, #alphabet)
-        out[i] = alphabet:sub(r, r)
+
+local Alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+function Helpers.RandomName(Length: any)
+    Length = Length or 16
+    local Out = {}
+    for i = 1, Length do
+        local Red = math.random(1, #Alphabet)
+        Out[i] = Alphabet:sub(Red, Red)
     end
-    return table.concat(out)
+    return table.concat(Out)
 end
-function Helpers.Protect(gui, coreGui)
-    local env = (getgenv and getgenv()) or _G
-    if env.HIDEUI then
-        gui.Parent = env.HIDEUI
+
+function Helpers.Protect(Gui: any, CoreGui: any)
+    local Environment = (getgenv and getgenv()) or _G
+    if Environment.HIDEUI then
+        Gui.Parent = Environment.HIDEUI
     elseif gethui then
-        gui.Parent = gethui()
+        Gui.Parent = gethui()
     elseif syn and syn.protect_gui then
-        pcall(syn.protect_gui, gui)
-        gui.Parent = coreGui
+        pcall(syn.protect_gui, Gui)
+        Gui.Parent = CoreGui
     else
-        gui.Parent = coreGui
+        Gui.Parent = CoreGui
     end
 end
-function Helpers.MakeDraggable(topBar, body, UIS, bind, onMoved)
-    bind = bind or function(signal, fn) return signal:Connect(fn) end
-    local dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
-    local isMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
-    local threshold = isMobile and 12 or 6
-    local function stop()
-        dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
+
+function Helpers.MakeDraggable(TopBar: any, Body: any, InputService: any, Bind: any, OnMoved: ((...any) -> ...any)?)
+    Bind = Bind or function(Signal, Callback: (...any) -> ...any) return Signal:Connect(Callback) end
+    local Dragging, DragInput, DragStart, StartPosition, Moved = false, nil, nil, nil, false
+    local IsMobile = InputService.TouchEnabled and not InputService.KeyboardEnabled
+    local Threshold = IsMobile and 12 or 6
+    local function Stop()
+        Dragging, DragInput, DragStart, StartPosition, Moved = false, nil, nil, nil, false
     end
-    local function start(input)
-        if dragging then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        if not body or not body.Parent then return end
-        dragging, dragInput = true, input
-        dragStart = Vector2.new(input.Position.X, input.Position.Y)
-        startPos = body.Position
-        moved = false
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End
-                or input.UserInputState == Enum.UserInputState.Cancel then
-                stop()
+    local function Start(Input: any)
+        if Dragging then return end
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and Input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if not Body or not Body.Parent then return end
+        Dragging, DragInput = true, Input
+        DragStart = Vector2.new(Input.Position.X, Input.Position.Y)
+        StartPosition = Body.Position
+        Moved = false
+        Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End
+                or Input.UserInputState == Enum.UserInputState.Cancel then
+                Stop()
             end
         end)
     end
-    local function attach(elem)
-        if not elem or not elem:IsA("GuiObject") then return end
-        if elem:IsA("TextButton") or elem:IsA("ImageButton") or elem:IsA("TextBox") then return end
-        elem.InputBegan:Connect(start)
+    local function Attach(Element: any)
+        if not Element or not Element:IsA("GuiObject") then return end
+        if Element:IsA("TextButton") or Element:IsA("ImageButton") or Element:IsA("TextBox") then return end
+        Element.InputBegan:Connect(Start)
     end
-    if topBar then
-        attach(topBar)
-        for _, child in ipairs(topBar:GetChildren()) do attach(child) end
-        topBar.ChildAdded:Connect(attach)
+    if TopBar then
+        Attach(TopBar)
+        for _, v in ipairs(TopBar:GetChildren()) do Attach(v) end
+        TopBar.ChildAdded:Connect(Attach)
     end
-    bind(UIS.InputChanged, function(input)
-        if not dragging or not body or not body.Parent or not dragStart or not startPos then return end
-        if dragInput and dragInput.UserInputType == Enum.UserInputType.MouseButton1 then
-            local ok, pressed = pcall(function() return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) end)
-            if ok and pressed == false then stop() return end
+    Bind(InputService.InputChanged, function(Input: InputObject)
+        if not Dragging or not Body or not Body.Parent or not DragStart or not StartPosition then return end
+        if DragInput and DragInput.UserInputType == Enum.UserInputType.MouseButton1 then
+            local Passed, Pressed = pcall(function() return InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) end)
+            if Passed and Pressed == false then Stop() return end
         end
-        if input == dragInput
-            or (dragInput and dragInput.UserInputType == Enum.UserInputType.MouseButton1
-                and input.UserInputType == Enum.UserInputType.MouseMovement)
-            or input.UserInputType == Enum.UserInputType.Touch then
-            local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
-            if not moved and delta.Magnitude >= threshold then moved = true end
-            if moved then
-                body.Position = UDim2.new(
-                    startPos.X.Scale, startPos.X.Offset + delta.X,
-                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-                if onMoved then onMoved() end
+        if Input == DragInput
+            or (DragInput and DragInput.UserInputType == Enum.UserInputType.MouseButton1
+                and Input.UserInputType == Enum.UserInputType.MouseMovement)
+            or Input.UserInputType == Enum.UserInputType.Touch then
+            local Delta = Vector2.new(Input.Position.X, Input.Position.Y) - DragStart
+            if not Moved and Delta.Magnitude >= Threshold then Moved = true end
+            if Moved then
+                Body.Position = UDim2.new(
+                    StartPosition.X.Scale, StartPosition.X.Offset + Delta.X,
+                    StartPosition.Y.Scale, StartPosition.Y.Offset + Delta.Y)
+                if OnMoved then OnMoved() end
             end
         end
     end)
-    bind(UIS.InputEnded, function(input)
-        if not dragging then return end
-        if input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            stop()
+    Bind(InputService.InputEnded, function(Input: InputObject)
+        if not Dragging then return end
+        if Input == DragInput or Input.UserInputType == Enum.UserInputType.MouseButton1
+            or Input.UserInputType == Enum.UserInputType.Touch then
+            Stop()
         end
     end)
 end
+
 return Helpers
