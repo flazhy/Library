@@ -1532,8 +1532,7 @@ function MenuMT:addColorPicker(Title: any, Default: any, Callback: ((...any) -> 
         SvBox.InputBegan:Connect(function(Input: InputObject) BeginColorDrag(Input, "SV") end)
         HueBar.InputBegan:Connect(function(Input: InputObject) BeginColorDrag(Input, "Hue") end)
         local function MatchesColorTouch(Input: any)
-            return ActiveColorInput and ActiveColorInput.UserInputType == Enum.UserInputType.Touch
-                and Input.UserInputType == Enum.UserInputType.Touch and Input.TouchId == ActiveColorInput.TouchId
+            return Input == ActiveColorInput and Input.UserInputType == Enum.UserInputType.Touch
         end
         local function UpdateColorDrag(Input: any)
             if ActiveColorTarget == "SV" then UpdateSvFromInput(Input)

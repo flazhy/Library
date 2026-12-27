@@ -415,10 +415,7 @@ function Kit.ReleaseOnLift(Window: any, Api: any, Input: any)
             for k, v in pairs(Held) do
                 local MouseRelease = v and v.UserInputType == Enum.UserInputType.MouseButton1
                     and InputEnded.UserInputType == Enum.UserInputType.MouseButton1
-                local TouchRelease = v and v.UserInputType == Enum.UserInputType.Touch
-                    and InputEnded.UserInputType == Enum.UserInputType.Touch
-                    and InputEnded.TouchId == v.TouchId
-                if InputEnded == v or MouseRelease or TouchRelease then
+                if InputEnded == v or MouseRelease then
                     Held[k] = nil
                     if k.Held then k.Press(false) end
                 end

@@ -175,8 +175,7 @@ function WindowMT:RegisterSearchable(ElementFrame: GuiObject, Title: any, Menu: 
         RefreshChip()
     end)
     local function FinishPinTouch(Input: any)
-        if Input.UserInputType ~= Enum.UserInputType.Touch or not TouchInput
-            or Input.TouchId ~= TouchInput.TouchId then return end
+        if not TouchInput or Input ~= TouchInput then return end
         TouchInput = nil
         local Now = tick()
         local Point = Vector2.new(Input.Position.X, Input.Position.Y)
