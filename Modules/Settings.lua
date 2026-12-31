@@ -215,6 +215,10 @@ function WindowMT:BuildSwitchSettings(Scroll: ScrollingFrame)
         function() return self.Lite == true end,
         function(Value) self:SetLite(Value) end)
     self.LiteSwitch = LiteSwitch
+    self.Island.Row = SwitchRow("Show Status", "Shows what each running feature is doing, with a live island on top",
+        function() return self.Island.Enabled end,
+        function(Value) self.Island:SetEnabled(Value) end)
+    self.Island.Row.Visible = self.Island.Data ~= nil
     local KbRow = Kit.Card(self, Scroll, { Button = true, Name = "UIKeybind", Height = 60, Order = NextOrder() })
     Kit.CardText(self, KbRow, "UI Keybind", "Press a key to show or hide the window", { Right = 136 })
     local KbChip = Kit.ChipBox(self, KbRow, {
