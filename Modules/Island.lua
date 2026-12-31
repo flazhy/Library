@@ -13,7 +13,7 @@ local Size = { Small = 44, Wide = 320, Tall = 112, Least = 156, Most = 284, Marg
 function Island.Create(Window: any)
     return setmetatable({
         Window = Window, Enabled = Window.Save:Get("_opt_ShowStatus", false) == true, Open = false, Shown = false, Data = nil,
-        Tiles = {}, Beats = {}, Loops = {},
+        Tiles = {}, Beats = {}, Pulses = {},
     }, Island)
 end
 
@@ -39,15 +39,10 @@ end
 function Island:Covered(): boolean
     local Window = self.Window
     if self.Open or not Window.UIVisible or not Window.Body.Visible then return false end
-    local Half, Middle = self:Wanted() * self:Scale() / 2, Window.ScreenGui.AbsoluteSize.X / 2
-    local From, Span = Window.Body.AbsolutePosition - Window.ScreenGui.AbsolutePosition, Window.Body.AbsoluteSize
-    return Middle + Half > From.X and Middle - Half < From.X + Span.X and Size.Margin + Size.Small * self:Scale() > From.Y and Size.Margin < From.Y + Span.Y
-end
-
-function Island:Animate(Enabled: boolean)
-    for _, v in ipairs(self.Loops) do
-        if Enabled and not Motor.Lite then v:Play() else v:Cancel() end
-    end
+    local Area, Spot, Span, Scale = Window.ScreenGui.AbsoluteSize, Window.Body.Position, Window.Body.Size, Window.UIScale.Scale / 2
+    local Aside = math.abs(Area.X * (Spot.X.Scale - 0.5) + Spot.X.Offset)
+    local Top, Half = Area.Y * Spot.Y.Scale + Spot.Y.Offset, Span.Y.Offset * Scale
+    return Aside < self:Wanted() * self:Scale() / 2 + Span.X.Offset * Scale and Top - Half < Size.Margin + Size.Small * self:Scale() and Top + Half > Size.Margin
 end
 
 function Island:Reveal(Enabled: boolean)
@@ -55,7 +50,6 @@ function Island:Reveal(Enabled: boolean)
     self.Shown = Enabled
     Motor.CancelAll(self.Frame)
     Motor.CancelAll(self.Zoom)
-    self:Animate(Enabled)
     if Enabled then
         self:Morph(true)
         self.Frame.Visible, self.Zoom.Scale = true, self:Scale() * 0.4
@@ -90,8 +84,14 @@ function Island:Write(Label: TextLabel, Text: string)
     if Label.Text == Text then return end
     local Moved = Label.Text:gsub("[%d,]", "") ~= Text:gsub("[%d,]", "")
     Label.Text = Text
+    if not Moved then return end
     self.Fit = math.clamp(math.ceil(math.max(self:Measure(self.Title), self:Measure(self.Detail))) + 92, Size.Least, Size.Most)
-    if not Moved or not self.Shown then return end
+    if not self.Shown or Motor.Lite then return end
+    for k, v in ipairs(self.Pulses) do
+        v:Cancel()
+        self.Beats[k].Size = UDim2.fromOffset(3, 5)
+        v:Play()
+    end
     Label.TextTransparency = 1
     Motor.Tween(Label, { TextTransparency = 0 }, 0.28, "Quad.Out")
 end
@@ -164,7 +164,7 @@ function Island:Build()
             Size = UDim2.fromOffset(3, 5), ZIndex = 43, Children = { Corner(0, 1) },
         }, self.Head)
         self.Beats[i] = Beat
-        self.Loops[#self.Loops + 1] = Services.TweenService:Create(Beat, TweenInfo.new(0.34 + i % 2 * 0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, i * 0.09), { Size = UDim2.fromOffset(3, 16) })
+        self.Pulses[i] = Services.TweenService:Create(Beat, TweenInfo.new(0.34 + i % 2 * 0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true, i * 0.09), { Size = UDim2.fromOffset(3, 16) })
     end
     self:BuildBody(Palette)
     self:BuildStop(Palette)
