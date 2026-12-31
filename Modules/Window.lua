@@ -552,30 +552,6 @@ function WindowMT:BuildOverlayHeader(TitleText: string, IconId: any, SubText: an
     return Pop, Scroll, CloseButton
 end
 
-function WindowMT:SetupOverlayPosition(Options: { [string]: any }, Dialog: any)
-    local function ViewportDialogPosition(YOffset: any)
-        local Scale = math.max(self.UIScale and self.UIScale.Scale or 1, 0.01)
-        if Options.InsideBody and self.Body then
-            local BodySize = self.Body.AbsoluteSize
-            local BodyWidth, BodyHeight = BodySize.X / Scale, BodySize.Y / Scale
-            local DialogWidth, DialogHeight = Dialog.Size.X.Offset, Dialog.Size.Y.Offset
-            local MinX, MaxX = math.min(DialogWidth / 2 + 12, BodyWidth / 2), math.max(BodyWidth - DialogWidth / 2 - 12, BodyWidth / 2)
-            local MinY, MaxY = math.min(DialogHeight / 2 + 12, BodyHeight / 2), math.max(BodyHeight - DialogHeight / 2 - 12, BodyHeight / 2)
-            return UDim2.fromOffset(
-                math.clamp(BodyWidth / 2, MinX, MaxX),
-                math.clamp(BodyHeight / 2 + (YOffset or 0), MinY, MaxY))
-        end
-        local Viewport = self:GetViewport()
-        local BodyPosition = self.Body and self.Body.AbsolutePosition or Vector2.new(0, 0)
-        local Width = Dialog.Size.X.Offset * Scale
-        local Height = Dialog.Size.Y.Offset * Scale
-        local CenterX = math.clamp(Viewport.X / 2, math.min(Width / 2 + 12, Viewport.X / 2), math.max(Viewport.X - Width / 2 - 12, Viewport.X / 2))
-        local CenterY = math.clamp(Viewport.Y / 2, math.min(Height / 2 + 12, Viewport.Y / 2), math.max(Viewport.Y - Height / 2 - 12, Viewport.Y / 2))
-        return UDim2.fromOffset((CenterX - BodyPosition.X) / Scale, (CenterY - BodyPosition.Y) / Scale + (YOffset or 0))
-    end
-    return ViewportDialogPosition
-end
-
 function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, DialogHeight: any, OnClose: any, Build: any, SubText: any, Options: { [string]: any }?)
     Options = Options or {}
     local Palette = self:Theme()
@@ -617,6 +593,7 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
     end)
     self:AddResizeHook(function()
         Motor.CancelAll(Dialog)
+        Dialog.Position = UDim2.fromScale(0.5, 0.5)
         if not IsOpen then
             Blocker.Visible = false
             Dialog.Visible = false
@@ -628,7 +605,6 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
             Dialog.Size = UDim2.new(0, MaxWidth(), 0, GoalHeight)
         end
     end)
-    local ViewportDialogPosition = self:SetupOverlayPosition(Options, Dialog)
     local function Open()
         if not Built then
             Built = true
@@ -644,11 +620,10 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
         Blocker.BackgroundTransparency = 1
         Blocker.Visible = true
         Dialog.Visible = true
-        local TargetPosition = ViewportDialogPosition(0)
-        Dialog.Position = ViewportDialogPosition(14)
+        Dialog.Position = UDim2.new(0.5, 0, 0.5, 14)
         Pop.Scale = 0.94
         Motor.Tween(Blocker, { BackgroundTransparency = 0.45 }, 0.24, "Quad.Out")
-        Motor.Tween(Dialog, { Position = TargetPosition }, 0.34, "Quint.Out")
+        Motor.Tween(Dialog, { Position = UDim2.fromScale(0.5, 0.5) }, 0.34, "Quint.Out")
         Motor.Tween(Pop, { Scale = 1 }, 0.4, "Back.Out")
     end
     local function Close()
