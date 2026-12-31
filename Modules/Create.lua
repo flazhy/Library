@@ -4,7 +4,7 @@ local Motor = Library.Motor
 local Theme = Library.Theme
 local Helpers = Library.Helpers
 local Kit = Library.Kit
-local ActivePanel = Library.ActivePanel
+local ActivePanel, Island = Library.ActivePanel, Library.Island
 local Translate = Library.Translate
 local CoreGui, Corner, New, Stroke = Library.Shared.CoreGui, Library.Shared.Corner, Library.Shared.New, Library.Shared.Stroke
 local RegisterTranslatable, Tlabel, TranslatedText = Translate.RegisterTranslatable, Translate.Tlabel, Translate.TranslatedText
@@ -318,6 +318,7 @@ function QuantumOnyx:BuildParts(Window: any)
     Window:SetupWindowButtons()
     Window:SetupSearch()
     Window.ActivePanel = ActivePanel.Create(Window)
+    Window.Island = Island.Create(Window)
     Window:BuildDefaultTab()
     Window:SetupOnboarding()
     Window:UpdateAutoScale()
