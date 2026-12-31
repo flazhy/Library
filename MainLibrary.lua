@@ -3,7 +3,7 @@ local Config = {
     Attempts = 3,
     Files = {
         "Services", "Motor", "Theme", "Helpers", "Kit", "Ayaha",
-        "ActivePanel", "VirtualList", "Flags", "Home", "Media",
+        "ActivePanel", "Island", "VirtualList", "Flags", "Home", "Media",
         "SaveSystem", "Notification", "Shared", "Translate", "Window",
         "Search", "Header", "Settings", "Tabs", "Controls",
         "Create",
