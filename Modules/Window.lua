@@ -502,7 +502,7 @@ function WindowMT:BuildOverlayDialog(DialogWidth: any, DialogHeight: any)
         return math.min(DialogHeight, math.max(self.BaseH - 24, 240), ViewportHeight)
     end
     local Dialog = New("Frame", {
-        Name = "Overlay", Visible = false, Active = true, AnchorPoint = Vector2.new(0.5, 0.5),
+        Name = "Overlay", Visible = false, Active = true, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(0.5, 0, 0.5, 0), BorderSizePixel = 0,
         Size = UDim2.new(0, MaxWidth(), 0, MaxHeight()), ZIndex = 21,
         Children = { Corner(Theme.Radius.Window) },
@@ -512,8 +512,11 @@ end
 
 function WindowMT:BuildOverlayHeader(TitleText: string, IconId: any, SubText: any, Options: { [string]: any }, Palette: any, Head: any, Dialog: any)
     Kit.Tone(Dialog, Palette.BodyLit, Palette.Body, 90)
-    local Pop = New("UIScale", { Name = "Pop", Scale = 1 }, Dialog)
-    Kit.IconTile(self, Dialog, IconId, 40, { Position = UDim2.fromOffset(20, 16) }).ZIndex = 22
+    local Tile = Kit.IconTile(self, Dialog, IconId, 40, {
+        Anchor = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(40, 36), Natural = Options.Natural, Ratio = Options.Natural and 1 or nil,
+    })
+    Tile.ZIndex, Tile.BackgroundTransparency = 22, Options.Natural and 1 or 0
+    local Pop = New("UIScale", { Name = "Pop", Scale = 1 }, Tile)
     Kit.Text(self, TitleText, "DialogTitle", {
         Position = UDim2.fromOffset(72, SubText and 15 or 25), Size = UDim2.new(1, -128, 0, 24), Truncate = true,
         ZIndex = 22, Parent = Dialog,
@@ -575,8 +578,8 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
         GoalHeight = math.clamp(math.ceil(Content) + Head + 1 + 16 + 20 + 2, math.min(MaxHeight(), Options.MinH or 280), MaxHeight())
         local Goal = UDim2.new(0, MaxWidth(), 0, GoalHeight)
         if Fitted and FittedSize == Goal then return end
-        if Fitted and IsOpen then
-            Motor.Tween(Dialog, { Size = Goal }, 0.22, "Quint.Out")
+        if IsOpen then
+            Motor.Tween(Dialog, { Size = Goal }, 0.36, "Quint.Out")
         else
             Dialog.Size = Goal
         end
@@ -599,6 +602,7 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
             Dialog.Visible = false
         end
         if Fitted then
+            FittedSize = nil
             Fit()
         else
             GoalHeight = StartHeight()
@@ -614,17 +618,17 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
         if self.Body and not self.Minimized then self.Body.ClipsDescendants = false end
         Motor.CancelAll(Dialog)
         Motor.CancelAll(Pop)
-        Dialog.Size = UDim2.new(0, MaxWidth(), 0, GoalHeight)
+        Dialog.Size = UDim2.fromOffset(MaxWidth(), 0)
+        Dialog.Position = UDim2.new(0.5, 0, 0.5, 26)
         Blocker.Position = UDim2.new(0, 0, 0, 0)
         Blocker.Size = UDim2.new(1, 0, 1, 0)
         Blocker.BackgroundTransparency = 1
         Blocker.Visible = true
         Dialog.Visible = true
-        Dialog.Position = UDim2.new(0.5, 0, 0.5, 14)
-        Pop.Scale = 0.94
+        Pop.Scale = 0.3
         Motor.Tween(Blocker, { BackgroundTransparency = 0.45 }, 0.24, "Quad.Out")
-        Motor.Tween(Dialog, { Position = UDim2.fromScale(0.5, 0.5) }, 0.34, "Quint.Out")
-        Motor.Tween(Pop, { Scale = 1 }, 0.4, "Back.Out")
+        Motor.Tween(Dialog, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(MaxWidth(), GoalHeight) }, 0.42, "Quint.Out")
+        Motor.Tween(Pop, { Scale = 1 }, 0.46, "Back.Out")
     end
     local function Close()
         if not IsOpen then
@@ -643,8 +647,8 @@ function WindowMT:MakeOverlay(TitleText: string, IconId: any, DialogWidth: any, 
         Motor.CancelAll(Dialog)
         Motor.CancelAll(Pop)
         Motor.Tween(Blocker, { BackgroundTransparency = 1 }, 0.2, "Quad.In")
-        Motor.Tween(Pop, { Scale = 0.96 }, 0.2, "Quad.In")
-        Motor.Tween(Dialog, { Position = UDim2.new(0.5, 0, 0.5, 10) }, 0.2, "Quad.In", function()
+        Motor.Tween(Pop, { Scale = 0.3 }, 0.2, "Quad.In")
+        Motor.Tween(Dialog, { Position = UDim2.new(0.5, 0, 0.5, 18), Size = UDim2.fromOffset(MaxWidth(), 0) }, 0.22, "Quint.In", function()
             if not IsOpen then
                 Dialog.Visible = false
                 Blocker.Visible = false

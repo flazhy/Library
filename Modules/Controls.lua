@@ -470,12 +470,12 @@ function MenuMT:BuildRowPainter(Multimode: any, Window: any, Selected: any)
         }
         local Text = { TextColor3 = Chosen and Palette.Text or Palette.SubText }
         local CheckBadge = Row.CheckBadge and {
-            BackgroundColor3 = Palette.AccentSoft,
-            BackgroundTransparency = Chosen and 0.55 or 1,
+            BackgroundColor3 = Palette.Accent,
+            BackgroundTransparency = Chosen and 0 or 1,
         }
         local CheckBadgeStroke = Row.CheckBadgeStroke and {
-            Color = Palette.AccentLight,
-            Transparency = Chosen and 0.6 or 1,
+            Color = Chosen and Palette.AccentLight or Palette.Line,
+            Transparency = Chosen and 0.08 or 0.24,
         }
         local Preset = Window.Library.FontPreset
         if not (Preset and Preset.Regular) then Row.Label.Font = Chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium end
@@ -502,9 +502,7 @@ function MenuMT:BuildRowPainter(Multimode: any, Window: any, Selected: any)
             if CheckBadge then Motor.Tween(Row.CheckBadge, CheckBadge, 0.14, "Quad.Out") end
             if CheckBadgeStroke then Motor.Tween(Row.CheckBadgeStroke, CheckBadgeStroke, 0.14, "Quad.Out") end
         end
-        if Row.CheckBadge then Row.CheckBadge.Visible = Chosen end
         if Row.BoxFill then Row.BoxFill.Visible = true end
-        if Row.Box then Row.Check.ImageColor3 = Palette.OnAccent end
         if Row.Check.Visible ~= Chosen then
             Row.Check.Visible = Chosen
             if Chosen and Animate ~= false then
@@ -628,11 +626,12 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         Name = "SelectedBox", Anchor = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(158, 30),
     })
     local SelectedText = Helpers.Label(Summary(), {
-        Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -38, 1, 0), Font = Enum.Font.GothamBold,
+        Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -46, 1, 0), Font = Enum.Font.GothamBold,
         TextSize = 13, Color = Palette.AccentLight, Truncate = true, ZIndex = 4, Parent = SelectedBox,
     })
-    Kit.Icon(SelectedBox, Kit.Icons.chevrons, 14, Palette.SubText, {
-        Name = "Chevron", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), ZIndex = 4,
+    local Glyph = Multimode and Kit.Icons.picks or Kit.Icons.pick
+    Kit.Icon(SelectedBox, Glyph, 22, nil, {
+        Name = "Glyph", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), ZIndex = 4,
     })
     local Searchable = Settings.Search == true or (Settings.Search ~= false and #Options > 7)
     local Rows, Shown = {}, {}
@@ -719,25 +718,25 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             Line.BoxFill = New("Frame", {
                 Name = "Fill", BackgroundColor3 = Selected0 and Colors.Accent or Colors.Well,
                 BackgroundTransparency = Selected0 and 0 or 1, BorderSizePixel = 0,
-                Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6),
-                Visible = true, ZIndex = 6, Children = { Corner(3) },
+                Size = UDim2.fromScale(1, 1),
+                Visible = true, ZIndex = 6, Children = { Corner(6) },
             }, Line.Box)
-            Line.Check = Kit.Icon(Line.Box, Kit.Icons.check, 11, Colors.OnAccent, {
+            Line.Check = Kit.Icon(Line.Box, Kit.Icons.tick, 17, nil, {
                 Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
                 Visible = Selected0, ZIndex = 7,
             })
         else
-            Line.CheckBadgeStroke = Stroke(Colors.AccentLight, Selected0 and 0.6 or 1, 1)
+            Line.CheckBadgeStroke = Stroke(Selected0 and Colors.AccentLight or Colors.Line, Selected0 and 0.08 or 0.24, 1.25)
             Line.CheckBadge = New("Frame", {
-                Name = "CheckBadge", BackgroundColor3 = Colors.AccentSoft,
-                BackgroundTransparency = Selected0 and 0.55 or 1, BorderSizePixel = 0,
+                Name = "CheckBadge", BackgroundColor3 = Colors.Accent,
+                BackgroundTransparency = Selected0 and 0 or 1, BorderSizePixel = 0,
                 AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -24, 0.5, 0),
-                Size = UDim2.fromOffset(20, 20), Visible = Selected0, ZIndex = 5,
-                Children = { Corner(7), Line.CheckBadgeStroke },
+                Size = UDim2.fromOffset(20, 20), ZIndex = 5,
+                Children = { Corner(0, 1), Line.CheckBadgeStroke },
             }, Item)
-            Line.Check = Kit.Icon(Line.CheckBadge, Kit.Icons.check, 12, Colors.AccentLight, {
+            Line.Check = Kit.Icon(Line.CheckBadge, Kit.Icons.tick, 17, nil, {
                 Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-                Visible = true, ZIndex = 6,
+                Visible = Selected0, ZIndex = 6,
             })
         end
         Line.CheckSize = Line.Check.Size
@@ -865,10 +864,10 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     end
     local Estimate = 111 + (Searchable and 46 or 0) + (Multimode and 42 or 0) + math.min(math.max(#Options, 1) * (Row + Gap), ListMax())
     local Overlay = table.pack(Window:MakeLazyOverlay(
-        Title, Kit.Icons.list, DialogWidth, DialogHeight,
+        Title, Glyph, DialogWidth, DialogHeight,
         function() if Window.OpenDropdown == CloseCallback then Window.OpenDropdown = nil end end,
         Build, Multimode and "Choose any number of options" or "Choose one option",
-        { MinH = 150, StartH = Estimate, InsideBody = true }))
+        { MinH = 150, StartH = Estimate, InsideBody = true, Natural = true }))
     OpenDlg, CloseDlg, IsDlgOpen = Overlay[4], Overlay[5], Overlay[6]
     HeaderRow.Activated:Connect(function() SetOpen(not IsDlgOpen()) end)
     pcall(Callback, Multimode and SelectedValues() or Options[SelectedIndices[1]] or "None")
