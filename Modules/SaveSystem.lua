@@ -171,11 +171,13 @@ function SaveSystem:DebugInfo()
 end
 
 function SaveSystem:Save(Key: any, Value: any)
+    if Key ~= nil and Value ~= nil and type(Value) ~= "table" and self.Settings[Key] == Value and not self._dirty then return end
     if Key ~= nil then self.Settings[Key] = Value end
-    self._dirty = true
+    self._dirty, self._savedAt = true, os.clock()
     if self._queued then return end
     self._queued = true
-    task.delay(WriteDelay, function()
+    task.spawn(function()
+        repeat task.wait(WriteDelay) until os.clock() - self._savedAt >= WriteDelay
         self._queued = false
         self:Flush()
     end)

@@ -290,7 +290,15 @@ function Kit.BadgeRow(Window: any, Card: GuiObject, Badges: any, Title: any, Blo
         Row.Size = UDim2.fromOffset(Width, 22)
         Block.Size = UDim2.new(1, -(Left + Right + Width + 6), Block.Size.Y.Scale, Block.Size.Y.Offset)
     end
-    Card:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
+    local Queued = false
+    Card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if Queued then return end
+        Queued = true
+        task.delay(0.12, function()
+            Queued = false
+            if Card.Parent then Fit() end
+        end)
+    end)
     Title:GetPropertyChangedSignal("Text"):Connect(Fit)
     Fit()
     return Row

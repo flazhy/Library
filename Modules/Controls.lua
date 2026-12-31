@@ -34,6 +34,25 @@ function MenuMT:BuildServerHeader(Config: any, Window: any)
     return Columns, Count, Frame, Status
 end
 
+local function ScrollRatio(List: ScrollingFrame): number
+    local Canvas = List.CanvasSize.Y.Offset
+    return Canvas > 0 and math.max(List.AbsoluteCanvasSize.Y / Canvas, 0.01) or 1
+end
+
+local function OnScroll(List: ScrollingFrame, Callback: () -> ())
+    local Queued = false
+    for _, v in ipairs({ "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" }) do
+        List:GetPropertyChangedSignal(v):Connect(function()
+            if Queued then return end
+            Queued = true
+            task.defer(function()
+                Queued = false
+                if List.Parent then Callback() end
+            end)
+        end)
+    end
+end
+
 function MenuMT:BuildServerList(Config: any, Window: any, Palette: any, Columns: any, Count: number, Frame: GuiObject)
     local Refresh = New("TextButton", {
         Name = "Refresh", BackgroundColor3 = Palette.Tile, BorderSizePixel = 0,
@@ -84,10 +103,63 @@ function MenuMT:AddServerBrowser(Config: any)
     local Drawn = {}
     local Revision, Destroyed, Loading, Joining, RefreshError, JoinError = 0, false, false, nil, false, false
     local MaxRows = math.max(1, math.floor(tonumber(Config.MaxRows) or 100))
-    local function Render()
+    local Matches, Render = {}, nil
+    local function BuildServer(Index: number)
+        local v, Parts, Palette = Matches[Index][1], Matches[Index][2], Window:Theme()
+        local Row = New("Frame", {
+            Name = "ServerRow", BackgroundColor3 = Palette.Well, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(0, (Index - 1) * 48), Size = UDim2.new(1, -4, 0, 42), ZIndex = 2,
+            Children = { Corner(8) },
+        }, List)
+        Drawn[Index] = Row
+        for k, n in ipairs(Parts) do
+            Kit.Plain(Window, n, "Small", {
+                Position = UDim2.new((k - 1) * Usable / Count, 8, 0, 0),
+                Size = UDim2.new(Usable / Count, -8, 1, 0), Truncate = true, Parent = Row, ZIndex = 3,
+            })
+        end
+        local Join = New("TextButton", {
+            Name = "Join", BackgroundColor3 = Palette.Accent, BorderSizePixel = 0,
+            Position = UDim2.new(Usable, 2, 0, 5), Size = UDim2.new(1 - Usable, -8, 0, 32),
+            Text = Joining == v and "Joining..." or (Config.JoinText or "Join"), TextColor3 = Palette.OnAccent,
+            Font = Enum.Font.GothamBold, TextSize = 12, AutoButtonColor = false, ZIndex = 3,
+            Children = { Corner(7) },
+        }, Row)
+        RegisterTranslatable(Join, Join.Text)
+        Kit.Ripple(Join)
+        Join.Activated:Connect(function()
+            if Destroyed or Joining or type(Browser.OnJoin) ~= "function" then return end
+            Joining, JoinError = v, false
+            Render()
+            task.spawn(function()
+                local Passed, Result = pcall(Browser.OnJoin, v)
+                if not Passed then warn("[Server Browser Join] " .. tostring(Result)) end
+                JoinError = not Passed or Result == false
+                Joining = nil
+                if not Destroyed and Frame.Parent then Render() end
+            end)
+        end)
+    end
+    local function Draw()
+        local Ratio = ScrollRatio(List)
+        local First = math.floor(List.CanvasPosition.Y / Ratio / 48)
+        local Last = First + math.ceil(List.AbsoluteWindowSize.Y / Ratio / 48) + 1
+        for i, v in pairs(Drawn) do
+            if i < First or i > Last then
+                v:Destroy()
+                Drawn[i] = nil
+            end
+        end
+        for i = math.max(First, 1), math.min(Last, #Matches) do
+            if not Drawn[i] then BuildServer(i) end
+        end
+    end
+    OnScroll(List, Draw)
+    function Render()
         if Destroyed or not Frame.Parent then return end
-        for _, v in ipairs(Drawn) do v:Destroy() end
-        Drawn = {}
+        for _, v in pairs(Drawn) do v:Destroy() end
+        table.clear(Drawn)
+        table.clear(Matches)
         local Query = string.lower(Search.Text or "")
         local Visible, Matched = 0, 0
         for _, v in ipairs(Browser.Rows) do
@@ -100,46 +172,14 @@ function MenuMT:AddServerBrowser(Config: any)
                 if Query == "" or string.find(string.lower(table.concat(Parts, " ")), Query, 1, true) then
                     Matched +=  1
                     if Visible < MaxRows then
-                        local Index = Visible
                         Visible +=  1
-                        local Row = New("Frame", {
-                            Name = "ServerRow", BackgroundColor3 = Palette.Well, BorderSizePixel = 0,
-                            Position = UDim2.fromOffset(0, Index * 48), Size = UDim2.new(1, -4, 0, 42), ZIndex = 2,
-                            Children = { Corner(8) },
-                        }, List)
-                        Drawn[#Drawn + 1] = Row
-                        for k, n in ipairs(Parts) do
-                            Kit.Plain(Window, n, "Small", {
-                                Position = UDim2.new((k - 1) * Usable / Count, 8, 0, 0),
-                                Size = UDim2.new(Usable / Count, -8, 1, 0), Truncate = true, Parent = Row, ZIndex = 3,
-                            })
-                        end
-                        local Join = New("TextButton", {
-                            Name = "Join", BackgroundColor3 = Palette.Accent, BorderSizePixel = 0,
-                            Position = UDim2.new(Usable, 2, 0, 5), Size = UDim2.new(1 - Usable, -8, 0, 32),
-                            Text = Joining == v and "Joining..." or (Config.JoinText or "Join"), TextColor3 = Palette.OnAccent,
-                            Font = Enum.Font.GothamBold, TextSize = 12, AutoButtonColor = false, ZIndex = 3,
-                            Children = { Corner(7) },
-                        }, Row)
-                        RegisterTranslatable(Join, Join.Text)
-                        Kit.Ripple(Join)
-                        Join.Activated:Connect(function()
-                            if Destroyed or Joining or type(Browser.OnJoin) ~= "function" then return end
-                            Joining, JoinError = v, false
-                            Render()
-                            task.spawn(function()
-                                local Passed, Result = pcall(Browser.OnJoin, v)
-                                if not Passed then warn("[Server Browser Join] " .. tostring(Result)) end
-                                JoinError = not Passed or Result == false
-                                Joining = nil
-                                if not Destroyed and Frame.Parent then Render() end
-                            end)
-                        end)
+                        Matches[Visible] = { v, Parts }
                     end
                 end
             end
         end
         List.CanvasSize = UDim2.fromOffset(0, Visible * 48)
+        Draw()
         local Summary = Loading and "Refreshing servers..." or (RefreshError and "Refresh failed. Try again." or (JoinError and "Join failed. Try again." or string.format("%d / %d servers", Visible, #Browser.Rows)))
         if not Loading and not RefreshError and not JoinError and Matched > Visible then Summary = string.format("%d / %d matches", Visible, Matched) end
         TranslatedText(Status, Summary)
@@ -437,7 +477,8 @@ function MenuMT:BuildRowPainter(Multimode: any, Window: any, Selected: any)
             Color = Palette.AccentLight,
             Transparency = Chosen and 0.6 or 1,
         }
-        Row.Label.Font = Chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        local Preset = Window.Library.FontPreset
+        if not (Preset and Preset.Regular) then Row.Label.Font = Chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium end
         local BoxFill = Row.BoxFill and {
             BackgroundColor3 = Chosen and Palette.Accent or Palette.Well,
             BackgroundTransparency = Chosen and 0 or 1,
@@ -467,9 +508,8 @@ function MenuMT:BuildRowPainter(Multimode: any, Window: any, Selected: any)
         if Row.Check.Visible ~= Chosen then
             Row.Check.Visible = Chosen
             if Chosen and Animate ~= false then
-                local Full = Row.Check.Size
                 Row.Check.Size = UDim2.fromOffset(6, 6)
-                Motor.Tween(Row.Check, { Size = Full }, 0.22, "Back.Out")
+                Motor.Tween(Row.Check, { Size = Row.CheckSize }, 0.22, "Back.Out")
             end
         end
     end
@@ -595,7 +635,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         Name = "Chevron", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), ZIndex = 4,
     })
     local Searchable = Settings.Search == true or (Settings.Search ~= false and #Options > 7)
-    local Rows, RowsDirty = {}, true
+    local Rows, Shown = {}, {}
     local SearchBox, List, Empty
     local FilterText = ""
     local OpenDlg, CloseDlg, IsDlgOpen
@@ -609,45 +649,66 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     local function PaintAll(Animate: boolean)
         for _, v in ipairs(Rows) do PaintRow(v, Animate) end
     end
+    local BuildRow, Aim
+    local function Place(Force: boolean?)
+        if not List then return end
+        local Pitch = Row + Gap
+        local Room = math.min(math.ceil(ListMax() / Pitch) + 2, #Shown)
+        local First = math.clamp(math.floor(List.CanvasPosition.Y / ScrollRatio(List) / Pitch), 0, #Shown - Room)
+        for i = First + 1, First + Room do
+            local Slot = (i - 1) % Room + 1
+            local Line = Rows[Slot] or BuildRow(Shown[i])
+            Rows[Slot] = Line
+            if Force or Line.Spot ~= i then
+                Line.Spot, Line.Index = i, Shown[i]
+                Line.Label.Text = tostring(Options[Line.Index])
+                Line.Item.Position = UDim2.fromOffset(6, (i - 1) * Pitch)
+                Line.Item.Visible = true
+                PaintRow(Line, false)
+            end
+        end
+        for i = Room + 1, #Rows do
+            Rows[i].Spot = nil
+            Rows[i].Item.Visible = false
+        end
+    end
     local function ApplyFilter()
         if not List then return end
+        Aim = nil
         local Query = string.lower(FilterText)
-        local Shown = 0
-        for _, v in ipairs(Rows) do
-            local Match = Query == "" or string.find(v.Key, Query, 1, true) ~= nil
-            v.Item.Visible = Match
-            if Match then Shown +=  1 end
+        table.clear(Shown)
+        for k, v in ipairs(Options) do
+            if Query == "" or string.find(string.lower(tostring(v)), Query, 1, true) then Shown[#Shown + 1] = k end
         end
-        Empty.Visible = Shown == 0
+        Empty.Visible = #Shown == 0
         Empty.Text = #Options == 0 and "No options" or "No matches"
-        local Total = Shown == 0 and 44 or Shown * (Row + Gap) - Gap
+        local Total = #Shown == 0 and 44 or #Shown * (Row + Gap) - Gap
         List.CanvasSize = UDim2.fromOffset(0, Total)
         List.Size = UDim2.new(1, 0, 0, math.min(Total, ListMax()))
+        Place(true)
     end
     local function PersistAndTell(Value: any)
         if Savekey then Window.Save:ElementSave(Savekey, Value) end
         pcall(Callback, Value)
     end
-    local function BuildRow(Index: any, Value: any)
+    function BuildRow(Index: number)
         local Colors = Window:Theme()
         local Selected0 = Selected(Index)
         local ItemChildren = { Corner(10) }
         local Item = New("TextButton", {
-            Name = "Item_" .. Index, BackgroundColor3 = Selected0 and Colors.AccentSoft or Colors.Tile,
+            Name = "Option", BackgroundColor3 = Selected0 and Colors.AccentSoft or Colors.Tile,
             BackgroundTransparency = Selected0 and (Multimode and 0.5 or 0.68) or 1,
-            BorderSizePixel = 0, AutoButtonColor = false, Text = "", Size = UDim2.new(1, -12, 0, Row), LayoutOrder = Index, ZIndex = 4,
+            BorderSizePixel = 0, AutoButtonColor = false, Text = "", Size = UDim2.new(1, -12, 0, Row), ZIndex = 4,
             Children = ItemChildren,
         }, List)
         local LabelX = Multimode and 44 or 16
         local Base = UDim2.new(0, LabelX, 0, 0)
-        local ItemLabel = Helpers.Label(tostring(Value), {
+        local ItemLabel = Helpers.Label(tostring(Options[Index]), {
             Name = "Label", Position = Base, Size = UDim2.new(1, -(LabelX + 44), 1, 0),
             Font = Selected0 and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 14,
             Color = Selected0 and Colors.Text or Colors.SubText, Truncate = true, ZIndex = 5, Parent = Item,
         })
-        local Line = {
-            Index = Index, Item = Item, Label = ItemLabel, Base = Base, Key = string.lower(tostring(Value)),
-        }
+        local Line = { Index = Index, Item = Item, Label = ItemLabel, Base = Base }
         if Multimode then
             Line.BoxStroke = Stroke(Selected0 and Colors.AccentLight or Colors.Line, Selected0 and 0.08 or 0.24, 1.25)
             Line.Box = New("Frame", {
@@ -679,6 +740,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
                 Visible = true, ZIndex = 6,
             })
         end
+        Line.CheckSize = Line.Check.Size
         Item.Activated:Connect(function()
             local Spot = Line.Index
             if Multimode then
@@ -697,45 +759,12 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         end)
         return Line
     end
-    local function RebuildRows()
-        for k, v in ipairs(Options) do
-            local Line = Rows[k]
-            if not Line then
-                Line = BuildRow(k, v)
-                Rows[k] = Line
-            else
-                Line.Index = k
-                Line.Key = string.lower(tostring(v))
-                Line.Item.LayoutOrder = k
-                Line.Label.Text = tostring(v)
-                PaintRow(Line, false)
-            end
-        end
-        for i = #Rows, #Options + 1, -1 do
-            Rows[i].Item:Destroy()
-            Rows[i] = nil
-        end
-        RowsDirty = false
-    end
-    local function RenderRows()
-        if List then
-            RebuildRows()
-        else
-            RowsDirty = true
-        end
-    end
-    local function SyncRows()
-        if not List then return end
-        if RowsDirty then RebuildRows() end
-        PaintAll(false)
-        ApplyFilter()
-    end
     local function RevealRows()
-        local Count = 0
+        local First = math.huge
+        for _, v in ipairs(Rows) do First = math.min(First, v.Spot or First) end
         for _, v in ipairs(Rows) do
-            if v.Item.Visible then
-                Count +=  1
-                if Count > 9 then break end
+            local Count = v.Spot and v.Spot - First + 1 or 10
+            if Count < 10 then
                 Motor.CancelAll(v.Label)
                 v.Label.Position = UDim2.new(0, v.Base.X.Offset + 10, 0, 0)
                 v.Label.TextTransparency = 1
@@ -749,23 +778,13 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     end
     local function ScrollToSelected()
         local Index = SelectedIndices[1]
-        if not Index or not Rows[Index] then return end
-        if Index == 1 then
-            List.CanvasPosition = Vector2.new(0, 0)
-            task.defer(function()
-                if List and List.Parent and IsDlgOpen() and SelectedIndices[1] == 1 then
-                    List.CanvasPosition = Vector2.new(0, 0)
-                end
-            end)
-            return
-        end
-        local Before = 0
-        for i = 1, Index - 1 do
-            if Rows[i].Item.Visible then Before +=  1 end
-        end
+        if not Index then return end
         local View = List.Size.Y.Offset
         local Furthest = math.max(0, List.CanvasSize.Y.Offset - View)
-        List.CanvasPosition = Vector2.new(0, math.clamp(Before * (Row + Gap) - (View - Row) / 2, 0, Furthest))
+        Aim = math.clamp((Index - 1) * (Row + Gap) - (View - Row) / 2, 0, Furthest)
+        List.CanvasPosition = Vector2.new(0, Aim * ScrollRatio(List))
+        task.delay(0.6, function() Aim = nil end)
+        Place()
     end
     local function SetOpen(Want: any)
         if Want == (IsDlgOpen() == true) then return end
@@ -776,7 +795,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             OpenDlg()
             FilterText = ""
             if SearchBox and SearchBox.Text ~= "" then SearchBox.Text = "" end
-            SyncRows()
+            ApplyFilter()
             ScrollToSelected()
             if not Motor.Lite then RevealRows() end
         else
@@ -814,8 +833,11 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             Name = "Options", BackgroundTransparency = 1, BorderSizePixel = 0, Active = true, ZIndex = 3,
             Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 2, CanvasSize = UDim2.new(), ScrollBarThickness = 3,
             ScrollBarImageColor3 = Colors.Line, ScrollBarImageTransparency = 0.2, ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
-            Children = { Helpers.ListLayout(Gap, false, Enum.HorizontalAlignment.Center) },
         }, Scroll)
+        List:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+            if Aim then List.CanvasPosition = Vector2.new(0, Aim * ScrollRatio(List)) end
+        end)
+        OnScroll(List, Place)
         Empty = Kit.Text(Window, "No options", "Cap", {
             Name = "EmptyOptions", Size = UDim2.new(1, 0, 0, 44), Align = Enum.TextXAlignment.Center, Visible = false,
             LayoutOrder = 0, ZIndex = 4, Parent = List,
@@ -879,7 +901,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
                     if FireCallback ~= false then pcall(Callback, Options[Index]) end
                 end
             end
-            if IsDlgOpen() then SyncRows() end
+            if IsDlgOpen() then ApplyFilter() end
         end,
         Get = function() return Multimode and SelectedValues() or (Options[SelectedIndices[1]] or "None") end,
     }
@@ -897,7 +919,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         Clear = function()
             ClearSelection()
             SelectedText.Text = "None"
-            if IsDlgOpen() then SyncRows() end
+            if IsDlgOpen() then ApplyFilter() end
             pcall(Callback, Multimode and {} or "None")
         end,
         Refresh = function(First, Second)
@@ -920,8 +942,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             end
             if #SelectedIndices == 0 and #Options > 0 then AddIndex(1) end
             SelectedText.Text = Summary()
-            RenderRows()
-            if IsDlgOpen() then SyncRows() end
+            if IsDlgOpen() then ApplyFilter() end
         end,
         Rename = function(Find, Repl)
             if type(Find) ~= "string" or type(Repl) ~= "string" then return false end
@@ -941,8 +962,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             if not Changed then return false end
             RebuildOptionIndex()
             SelectedText.Text = Summary()
-            RenderRows()
-            if IsDlgOpen() then SyncRows() end
+            if IsDlgOpen() then ApplyFilter() end
             if #Wanted > 0 then pcall(Callback, Multimode and SelectedValues() or Wanted[1]) end
             return true
         end,
