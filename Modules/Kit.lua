@@ -27,7 +27,8 @@ Kit.Icons = {
     bell = "rbxassetid://10709775704", alert = "rbxassetid://10709753149", checkCircle = "rbxassetid://10709790387",
     xCircle = "rbxassetid://10747383819", list = "rbxassetid://10723433811", chevrons = "rbxassetid://10709797508",
     eye = "rbxassetid://10723346959", eyeOff = "rbxassetid://10723346871", expand = "rbxassetid://10723346553",
-    grip = "rbxassetid://10723405236",
+    grip = "rbxassetid://10723405236", pick = "rbxassetid://103754352734392",
+    picks = "rbxassetid://86276995307228", tick = "rbxassetid://133207535912749",
 }
 
 Kit.Brands = {
