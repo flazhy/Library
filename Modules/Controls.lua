@@ -210,7 +210,7 @@ function MenuMT:addButton(Title: any, Callback: ((...any) -> ...any)?, Options: 
         Kit.IconTile(Window, MainButton, IconId, 36, { Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
         Left = 62
     end
-    Kit.CardText(Window, MainButton, Title, Options.Description or Options.Desc, { Left = Left, Right = 52 })
+    Kit.CardText(Window, MainButton, Title, Options.Description or Options.Desc, { Left = Left, Right = 52, Badges = Options.Badges })
     local Arrow = Kit.Icon(MainButton, Kit.Icons.right, 16, Palette.AccentLight, {
         AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), ZIndex = 3,
     })
@@ -251,7 +251,7 @@ function MenuMT:addToggle(Title: any, Default: any, Callback: ((...any) -> ...an
     local Description = Options.Description or Options.Desc
     local IconId = Tabs:ResolveIcon(Options.Icon)
     local Row = Kit.ToggleRow(Window, self.InnerSection, {
-        Name = "Toggle", Title = Title, Description = Description, Icon = IconId ~= "" and IconId or nil, State = ToggleState,
+        Name = "Toggle", Title = Title, Description = Description, Icon = IconId ~= "" and IconId or nil, State = ToggleState, Badges = Options.Badges,
     })
     local ToggleFrame, Switch = Row.Frame, Row.Switch
     local Entry = Window:RegisterSearchable(ToggleFrame, Title, self)
@@ -311,7 +311,7 @@ function MenuMT:addToggle(Title: any, Default: any, Callback: ((...any) -> ...an
                 Children = { Helpers.Padding(0, 0, 4, 16) },
             }, self.InnerSection)
             local SubRow = Kit.ToggleRow(Window, Holder, {
-                Name = "SubToggle", Title = SubTitle, State = SubDefault, Visible = not IsOptional or ToggleState, Height = 48,
+                Name = "SubToggle", Title = SubTitle, State = SubDefault, Visible = not IsOptional or ToggleState, Height = 48, Badges = v.Badges,
             })
             local SubFrame, SubSwitch = SubRow.Frame, SubRow.Switch
             SubFrame:GetPropertyChangedSignal("Visible"):Connect(function() Holder.Visible = SubFrame.Visible end)
@@ -579,9 +579,10 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         if Multimode then return FormatSelection(SelectedValues(), 2) end
         return Options[SelectedIndices[1]] or "None"
     end
-    Kit.Text(Window, Title, "Head", {
+    local TitleLabel = Kit.Text(Window, Title, "Head", {
         Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -206, 1, 0), Truncate = true, ZIndex = 3, Parent = HeaderRow,
     })
+    Kit.BadgeRow(Window, HeaderRow, Settings.Badges, TitleLabel, TitleLabel, 16, 190)
     local SelectedBox = Kit.ChipBox(Window, HeaderRow, {
         Name = "SelectedBox", Anchor = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(158, 30),
     })
