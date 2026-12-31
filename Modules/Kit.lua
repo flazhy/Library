@@ -35,6 +35,15 @@ Kit.Brands = {
     tiktok = { Icon = "http://www.roblox.com/asset/?id=14620084334" },
 }
 
+Kit.Badges = {
+    Risky = { Text = "Risky", Icon = "rbxassetid://97833773870269", Role = "Bad" },
+    Fixing = { Text = "Fixing", Icon = "rbxassetid://133647789589451", Role = "Bad" },
+    Beta = { Text = "Beta", Icon = "rbxassetid://74699820153285", Role = "Warn" },
+    New = { Text = "New", Icon = "rbxassetid://91841929034648", Role = "Good" },
+    Multi = { Text = "Multi", Icon = "rbxassetid://113618129965773", Role = "AccentLight" },
+    Premium = { Text = "Premium", Icon = "rbxassetid://138711918577760", Role = "AccentLight" },
+}
+
 function Kit.Brand(Name: any)
     if type(Name) ~= "string" then return nil end
     return Kit.Brands[string.lower(Name)]
@@ -231,6 +240,53 @@ function Kit.Plain(Window: any, Text: string, Style: any, Options: { [string]: a
     return Helpers.Label(Text, Settings)
 end
 
+function Kit.BadgeRow(Window: any, Card: GuiObject, Badges: any, Title: any, Block: any, Left: number, Right: number)
+    if type(Badges) == "string" then Badges = { Badges } end
+    if type(Badges) ~= "table" or #Badges == 0 then return end
+    local Row = New("Frame", {
+        Name = "Badges", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 6 - Right, 0.5, 0), ZIndex = 3,
+        Children = {
+            New("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+            }),
+        },
+    }, Card)
+    local Pills = {}
+    for k, v in ipairs(Badges) do
+        local Badge = type(v) == "table" and v or Kit.Badges[v]
+        if Badge then
+            local Color = Window:Theme()[Badge.Role or "AccentLight"]
+            local Pill = New("Frame", {
+                Name = "Badge", BackgroundColor3 = Color, BackgroundTransparency = 0.84, BorderSizePixel = 0, LayoutOrder = k, ZIndex = 3,
+                Children = { Corner(0, 1) },
+            }, Row)
+            Kit.Icon(Pill, Badge.Icon or Kit.Icons.star, 14, Color, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 4 })
+            Pills[#Pills + 1] = { Frame = Pill, Label = Kit.Text(Window, Badge.Text, "Tag", {
+                Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0), TextSize = 11, Color = Color, ZIndex = 4, Parent = Pill,
+            }) }
+        end
+    end
+    local function Measure(Label: TextLabel) return math.ceil(Services.TextService:GetTextSize(Label.Text, Label.TextSize, Label.Font, Vector2.new(10000, 100)).X) + 1 end
+    local function Fit()
+        local Full = 4 * (#Pills - 1)
+        for _, v in ipairs(Pills) do Full += 30 + Measure(v.Label) end
+        local Room = Card.AbsoluteSize.X / ChainScale(Card) - Left - Right - 6
+        local Named = Room >= Measure(Title) + Full
+        local Width = Named and Full or 26 * #Pills - 4
+        for _, v in ipairs(Pills) do
+            v.Label.Visible = Named
+            v.Frame.Size = UDim2.fromOffset(Named and 30 + Measure(v.Label) or 22, Named and 20 or 22)
+        end
+        Row.Size = UDim2.fromOffset(Width, 22)
+        Block.Size = UDim2.new(1, -(Left + Right + Width + 6), Block.Size.Y.Scale, Block.Size.Y.Offset)
+    end
+    Card:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
+    Title:GetPropertyChangedSignal("Text"):Connect(Fit)
+    Fit()
+    return Row
+end
+
 function Kit.CardText(Window: any, Card: GuiObject, Title: any, Description: any, Options: { [string]: any }?)
     Options = Options or {}
     local Left, Right, Pad = Options.Left or 16, Options.Right or 16, Options.PadY or 14
@@ -239,6 +295,7 @@ function Kit.CardText(Window: any, Card: GuiObject, Title: any, Description: any
             Name = "Title", Position = UDim2.fromOffset(Left, 0), Size = UDim2.new(1, -(Left + Right), 1, 0),
             Truncate = true, ZIndex = 3, Parent = Card,
         })
+        Kit.BadgeRow(Window, Card, Options.Badges, Only, Only, Left, Right)
         return Only, Only
     end
     local Column = New("Frame", {
@@ -257,6 +314,7 @@ function Kit.CardText(Window: any, Card: GuiObject, Title: any, Description: any
         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Wrapped = true,
         VAlign = Enum.TextYAlignment.Top, LayoutOrder = 2, ZIndex = 3, Parent = Column,
     })
+    Kit.BadgeRow(Window, Card, Options.Badges, TitleLabel, Column, Left, Right)
     return Column, TitleLabel, DescriptionLabel
 end
 
@@ -440,7 +498,7 @@ function Kit.ToggleRow(Window: any, Parent: Instance, Options: any)
         Kit.IconTile(Window, Frame, Icon, 36, { Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
         Left = 62
     end
-    local _, TitleLabel, DescriptionLabel = Kit.CardText(Window, Frame, Options.Title, Description, { Left = Left, Right = Options.TextRight or 84, Style = Options.Style })
+    local _, TitleLabel, DescriptionLabel = Kit.CardText(Window, Frame, Options.Title, Description, { Left = Left, Right = Options.TextRight or 84, Style = Options.Style, Badges = Options.Badges })
     local Sw = Kit.Switch(Window, Frame, Options.State == true, { Inset = Options.Inset, Compact = Height < 40 })
     local function PaintTitle(Enabled: boolean?, Animate: boolean)
         local Goal = { TextColor3 = Enabled and Window:Theme().Text or Window:Theme().SubText }
