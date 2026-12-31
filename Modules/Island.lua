@@ -8,7 +8,7 @@ local Kit = Library.Kit
 local New, Corner, Stroke = Helpers.New, Helpers.Corner, Helpers.Stroke
 local Island = {}
 Island.__index = Island
-local Size = { Small = 44, Wide = 320, Tall = 152, Least = 156, Most = 284, Margin = 8 }
+local Size = { Small = 44, Wide = 320, Tall = 112, Least = 156, Most = 284, Margin = 8 }
 
 function Island.Create(Window: any)
     return setmetatable({
@@ -102,9 +102,6 @@ function Island:Fill()
     self:Write(self.Title, Data.Title)
     self:Write(self.Detail, Data.Detail)
     if not self.Open then return end
-    self.TargetName.Text = Data.Target or "No target right now"
-    self.TargetLeft.Text = Data.Target and math.ceil(Data.Health * 100) .. "%" or ""
-    Motor.Tween(self.Bar, { Size = UDim2.fromScale(Data.Target and Data.Health or 0, 1) }, 0.3, "Quint.Out")
     for k, v in ipairs(self.Tiles) do
         local Stat = Data.Stats[k]
         v.Name.Text, v.Value.Text = Stat and Stat[1] or "", Stat and Stat[2] or ""
@@ -176,18 +173,9 @@ end
 
 function Island:BuildBody(Palette: any)
     local Window = self.Window
-    self.Body = New("Frame", { Name = "Details", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(Size.Wide - 32, 80), Visible = false, ZIndex = 41 }, self.Frame)
-    self.TargetName = Kit.Plain(Window, "", "Small", { Name = "Target", Size = UDim2.new(1, -48, 0, 16), Truncate = true, ZIndex = 42, Parent = self.Body })
-    self.TargetLeft = Kit.Plain(Window, "", "Tag", {
-        Name = "Health", Anchor = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(44, 16), Align = Enum.TextXAlignment.Right, ZIndex = 42, Parent = self.Body,
-    })
-    local Track = New("Frame", {
-        Name = "Track", BackgroundColor3 = Palette.Well, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 6), ZIndex = 42, Children = { Corner(0, 1) },
-    }, self.Body)
-    self.Bar = New("Frame", { Name = "Bar", Size = UDim2.fromScale(0, 1), ZIndex = 43, Children = { Corner(0, 1) } }, Track)
-    Kit.Tone(self.Bar, Palette.Accent, Palette.AccentLight, 0)
+    self.Body = New("Frame", { Name = "Details", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(Size.Wide - 32, 38), Visible = false, ZIndex = 41 }, self.Frame)
     for i = 1, 4 do
-        local Cell = New("Frame", { Name = "Stat", BackgroundTransparency = 1, Position = UDim2.new((i - 1) / 4, 0, 0, 42), Size = UDim2.new(0.25, 0, 0, 38), ZIndex = 42 }, self.Body)
+        local Cell = New("Frame", { Name = "Stat", BackgroundTransparency = 1, Position = UDim2.new((i - 1) / 4, 0, 0, 0), Size = UDim2.new(0.25, 0, 0, 38), ZIndex = 42 }, self.Body)
         if i > 1 then New("Frame", { Name = "Divider", BackgroundColor3 = Palette.Line, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(1, 22), ZIndex = 42 }, Cell) end
         self.Tiles[i] = {
             Value = Kit.Plain(Window, "", "Head", { Name = "Value", TextSize = 13, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, 18), Align = Enum.TextXAlignment.Center, Truncate = true, ZIndex = 43, Parent = Cell }),

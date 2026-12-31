@@ -215,7 +215,7 @@ function WindowMT:BuildSwitchSettings(Scroll: ScrollingFrame)
         function() return self.Lite == true end,
         function(Value) self:SetLite(Value) end)
     self.LiteSwitch = LiteSwitch
-    self.Island.Row = SwitchRow("Show Status", "Shows what each running feature is doing, with a live island on top",
+    self.Island.Row = SwitchRow("Show Status", nil,
         function() return self.Island.Enabled end,
         function(Value) self.Island:SetEnabled(Value) end)
     self.Island.Row.Visible = self.Island.Data ~= nil
