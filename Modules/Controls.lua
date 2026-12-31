@@ -349,6 +349,8 @@ function MenuMT:addToggle(Title: any, Default: any, Callback: ((...any) -> ...an
     return {
         Update = function(State) ToggleState = State UpdateToggle() end,
         Get = function() return ToggleState end,
+        SetStatus = Row.SetStatus,
+        Entry = Entry,
         Frame = ToggleFrame,
     }
 end

@@ -494,6 +494,28 @@ function Kit.ReleaseOnLift(Window: any, Api: any, Input: any)
     Held[Api] = Input or true
 end
 
+function Kit.StatusLine(Window: any, Card: GuiObject, Title: TextLabel, Description: TextLabel?): { [string]: any }
+    local Color = Window:Theme().AccentLight
+    local Line = New("Frame", {
+        Name = "Status", BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 16), ZIndex = 3,
+        Children = {
+            New("Frame", { Name = "Dot", BackgroundColor3 = Color, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(6, 6), ZIndex = 3, Children = { Corner(0, 1) } }),
+        },
+    }, Description and Title.Parent or Card)
+    if Description then
+        Description.LayoutOrder = 3
+    else
+        local function Fit()
+            Line.Position, Line.Size = UDim2.new(0, Title.Position.X.Offset, 0.5, 2), UDim2.new(Title.Size.X.Scale, Title.Size.X.Offset, 0, 16)
+        end
+        Title:GetPropertyChangedSignal("Size"):Connect(Fit)
+        Fit()
+    end
+    return { Line = Line, Label = Kit.Plain(Window, "", "Cap", {
+        Name = "Label", Color = Color, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -12, 1, 0), Truncate = true, ZIndex = 3, Parent = Line,
+    }) }
+end
+
 function Kit.ToggleRow(Window: any, Parent: Instance, Options: any)
     local Description = type(Options.Description) == "string" and Options.Description ~= "" and Options.Description or nil
     local Icon = type(Options.Icon) == "string" and Options.Icon ~= "" and Options.Icon or nil
@@ -527,6 +549,14 @@ function Kit.ToggleRow(Window: any, Parent: Instance, Options: any)
     end)
     Frame.MouseLeave:Connect(function() if Sw.Held then Sw.Press(false) end end)
     local Row = { Frame = Frame, Card = Card, Switch = Sw, Title = TitleLabel, Desc = DescriptionLabel }
+    function Row.SetStatus(Text: string?)
+        if Text == Row.Text then return end
+        Row.Text = Text
+        if Text and not Row.Status then Row.Status = Kit.StatusLine(Window, Frame, TitleLabel, DescriptionLabel) end
+        if not Row.Status then return end
+        Row.Status.Line.Visible, Row.Status.Label.Text = Text ~= nil, Text or Row.Status.Label.Text
+        if not DescriptionLabel then Motor.Tween(TitleLabel, { Position = UDim2.fromOffset(Left, Text and -9 or 0) }, 0.2, "Quint.Out") end
+    end
     function Row.SetEnabled(Enabled: any, Animate: boolean)
         local First = Enabled and 0 or 0.5
         local function Go(Object: Instance, Goal: any)
