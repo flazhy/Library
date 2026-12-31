@@ -40,7 +40,10 @@ Kit.Badges = {
     Fixing = { Text = "Fixing", Icon = "rbxassetid://133647789589451", Role = "Bad" },
     Beta = { Text = "Beta", Icon = "rbxassetid://74699820153285", Role = "Warn" },
     New = { Text = "New", Icon = "rbxassetid://91841929034648", Role = "Good" },
-    Multi = { Text = "Multi", Icon = "rbxassetid://113618129965773", Role = "AccentLight" },
+    Multi = {
+        Text = "Multi", Icon = "rbxassetid://113618129965773",
+        Colors = { Color3.fromRGB(84, 214, 255), Color3.fromRGB(176, 142, 255), Color3.fromRGB(255, 118, 206) },
+    },
     Premium = { Text = "Premium", Icon = "rbxassetid://138711918577760", Role = "AccentLight" },
 }
 
@@ -256,15 +259,21 @@ function Kit.BadgeRow(Window: any, Card: GuiObject, Badges: any, Title: any, Blo
     for k, v in ipairs(Badges) do
         local Badge = type(v) == "table" and v or Kit.Badges[v]
         if Badge then
-            local Color = Window:Theme()[Badge.Role or "AccentLight"]
+            local Colors = Badge.Colors
+            local Color = Colors and White or Window:Theme()[Badge.Role or "AccentLight"]
             local Pill = New("Frame", {
-                Name = "Badge", BackgroundColor3 = Color, BackgroundTransparency = 0.84, BorderSizePixel = 0, LayoutOrder = k, ZIndex = 3,
+                Name = "Badge", BackgroundColor3 = Color, BackgroundTransparency = Colors and 0.78 or 0.84, BorderSizePixel = 0, LayoutOrder = k, ZIndex = 3,
                 Children = { Corner(0, 1) },
             }, Row)
-            Kit.Icon(Pill, Badge.Icon or Kit.Icons.star, 14, Color, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 4 })
+            local Icon = Kit.Icon(Pill, Badge.Icon or Kit.Icons.star, 14, Color, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 4 })
             Pills[#Pills + 1] = { Frame = Pill, Label = Kit.Text(Window, Badge.Text, "Tag", {
                 Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0), TextSize = 11, Color = Color, ZIndex = 4, Parent = Pill,
             }) }
+            if Colors then
+                Kit.Tone(Pill, Colors[1], Colors[3], 0)
+                Kit.Tone(Icon, Colors[1], Colors[2], 0)
+                Kit.Tone(Pills[#Pills].Label, Colors[2], Colors[3], 0)
+            end
         end
     end
     local function Measure(Label: TextLabel) return math.ceil(Services.TextService:GetTextSize(Label.Text, Label.TextSize, Label.Font, Vector2.new(10000, 100)).X) + 1 end
