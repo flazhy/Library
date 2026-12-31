@@ -1,6 +1,7 @@
 local Library = ...
 local Services = Library.Services
 local Motor = Library.Motor
+local Theme = Library.Theme
 local Helpers = Library.Helpers
 local Kit = Library.Kit
 
@@ -12,7 +13,7 @@ local Size = { Small = 44, Wide = 320, Tall = 152, Least = 156, Most = 284, Marg
 function Island.Create(Window: any)
     return setmetatable({
         Window = Window, Enabled = Window.Save:Get("_opt_ShowStatus", false) == true, Open = false, Shown = false, Data = nil,
-        Spot = { x = 0.5, y = 0 }, Tiles = {}, Beats = {}, Loops = {},
+        Tiles = {}, Beats = {}, Loops = {},
     }, Island)
 end
 
@@ -26,31 +27,21 @@ end
 
 function Island:Wanted(): (number, number)
     if self.Open then return Size.Wide, Size.Tall end
-    return math.clamp(math.ceil(math.max(self:Measure(self.Title), self:Measure(self.Detail))) + 92, Size.Least, Size.Most), Size.Small
-end
-
-function Island:Place(Wide: number, Tall: number): UDim2
-    local Area, Scale = self.Window:GetArea(), self:Scale()
-    local Half, Height = Wide * Scale / 2 + Size.Margin, Tall * Scale + Size.Margin
-    return UDim2.fromOffset(
-        math.floor(math.clamp(self.Spot.x * Area.X, Half, math.max(Half, Area.X - Half))),
-        math.floor(math.clamp(self.Spot.y * Area.Y, Size.Margin, math.max(Size.Margin, Area.Y - Height))))
+    return self.Fit or Size.Least, Size.Small
 end
 
 function Island:Morph(Instant: boolean?)
     local Wide, Tall = self:Wanted()
-    local Goal = { Size = UDim2.fromOffset(Wide, Tall), Position = self:Place(Wide, Tall) }
+    local Goal = { Size = UDim2.fromOffset(Wide, Tall) }
     if Instant then Motor.Set(self.Frame, Goal) else Motor.Spring(self.Frame, Goal, 260, 24) end
 end
 
 function Island:Covered(): boolean
     local Window = self.Window
     if self.Open or not Window.UIVisible or not Window.Body.Visible then return false end
-    local Wide, Tall = self:Wanted()
-    local Spot, Scale = self:Place(Wide, Tall), self:Scale()
+    local Half, Middle = self:Wanted() * self:Scale() / 2, Window.ScreenGui.AbsoluteSize.X / 2
     local From, Span = Window.Body.AbsolutePosition - Window.ScreenGui.AbsolutePosition, Window.Body.AbsoluteSize
-    local Half = Wide * Scale / 2
-    return Spot.X.Offset + Half > From.X and Spot.X.Offset - Half < From.X + Span.X and Spot.Y.Offset + Tall * Scale > From.Y and Spot.Y.Offset < From.Y + Span.Y
+    return Middle + Half > From.X and Middle - Half < From.X + Span.X and Size.Margin + Size.Small * self:Scale() > From.Y and Size.Margin < From.Y + Span.Y
 end
 
 function Island:Animate(Enabled: boolean)
@@ -99,6 +90,7 @@ function Island:Write(Label: TextLabel, Text: string)
     if Label.Text == Text then return end
     local Moved = Label.Text:gsub("[%d,]", "") ~= Text:gsub("[%d,]", "")
     Label.Text = Text
+    self.Fit = math.clamp(math.ceil(math.max(self:Measure(self.Title), self:Measure(self.Detail))) + 92, Size.Least, Size.Most)
     if not Moved or not self.Shown then return end
     Label.TextTransparency = 1
     Motor.Tween(Label, { TextTransparency = 0 }, 0.28, "Quad.Out")
@@ -129,7 +121,7 @@ function Island:Push(Data: { [string]: any }?)
     if Data then
         self:Fill()
         local Wide, Tall = self:Wanted()
-        if self.Shown and not self.Dragging and (Wide ~= self.Wide or Tall ~= self.Tall) then self:Morph() end
+        if self.Shown and (Wide ~= self.Wide or Tall ~= self.Tall) then self:Morph() end
         self.Wide, self.Tall = Wide, Tall
     end
     self:Reveal(Data ~= nil and self.Enabled and not self:Covered())
@@ -144,16 +136,17 @@ end
 function Island:Build()
     local Window = self.Window
     local Palette = Window:Theme()
-    local Saved = Window.Save:Get("_opt_IslandSpot", nil)
-    if type(Saved) == "table" and tonumber(Saved.x) and tonumber(Saved.y) then self.Spot = { x = tonumber(Saved.x), y = tonumber(Saved.y) } end
+    self.Palette = Palette
     local Rim = Stroke(Color3.new(1, 1, 1), 0, 1.4)
-    local Glow = New("UIGradient", { Name = "Tone", Color = ColorSequence.new({
+    New("UIGradient", { Name = "Tone", Rotation = 35, Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, Palette.Line), ColorSequenceKeypoint.new(0.5, Palette.AccentLight), ColorSequenceKeypoint.new(1, Palette.Line),
     }) }, Rim)
+    self.Gui = New("ScreenGui", { Name = Helpers.RandomName(), ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = Window.ScreenGui.DisplayOrder + 1 }, Window.ScreenGui.Parent)
+    Helpers.Protect(self.Gui, Window.ScreenGui.Parent)
     self.Frame = New("Frame", {
-        Name = "Island", BorderSizePixel = 0, Active = true, Visible = false, AnchorPoint = Vector2.new(0.5, 0), ZIndex = 40, ClipsDescendants = true,
+        Name = "Island", BorderSizePixel = 0, Active = true, Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, Size.Margin), ZIndex = 40, ClipsDescendants = true,
         Children = { Corner(Size.Small / 2), Rim },
-    }, Window.ScreenGui)
+    }, self.Gui)
     Kit.Tone(self.Frame, Palette.CardLit, Palette.Body, 90)
     self.Zoom = New("UIScale", { Scale = self:Scale() }, self.Frame)
     self.Head = New("Frame", { Name = "Head", BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, Size.Small), ZIndex = 42 }, self.Frame)
@@ -168,7 +161,6 @@ function Island:Build()
         Name = "Detail", TextSize = 12, Color = Palette.AccentLight, Position = UDim2.new(0, 48, 0.5, 0), Size = UDim2.new(1, -88, 0, 15),
         Truncate = true, ZIndex = 43, Parent = self.Head,
     })
-    self.Loops[1] = Services.TweenService:Create(Glow, TweenInfo.new(5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })
     for i = 1, 3 do
         local Beat = New("Frame", {
             Name = "Beat", BackgroundColor3 = Palette.AccentLight, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -34 + i * 6, 0.5, 0),
@@ -222,25 +214,13 @@ end
 
 function Island:BindInput()
     local Window, Press = self.Window, nil
-    Helpers.MakeDraggable(self.Head, self.Frame, Services.UserInputService, function(Signal, Callback: (...any) -> ...any) return Window:Bind(Signal, Callback) end, function()
-        self.Dragging = true
-        Motor.CancelAll(self.Frame)
-    end)
     self.Head.InputBegan:Connect(function(Input: InputObject)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then Press = Input end
     end)
     Window:Bind(Services.UserInputService.InputEnded, function(Input: InputObject)
         if Input ~= Press then return end
         Press = nil
-        if not self.Dragging then
-            self:Expand(not self.Open)
-            return
-        end
-        self.Dragging = false
-        local Area, Spot = Window:GetArea(), self.Frame.Position
-        self.Spot = { x = math.clamp(Spot.X.Offset / Area.X, 0, 1), y = math.clamp(Spot.Y.Offset / Area.Y, 0, 1) }
-        Window.Save:Save("_opt_IslandSpot", self.Spot)
-        self:Morph()
+        self:Expand(not self.Open)
     end)
     local function Refit()
         if not self.Shown then return end
@@ -249,7 +229,11 @@ function Island:BindInput()
     end
     Window:Bind(Window.UIScale:GetPropertyChangedSignal("Scale"), Refit)
     Window:Bind(Window.ScreenGui:GetPropertyChangedSignal("AbsoluteSize"), Refit)
-    table.insert(Window.CleanupHooks, function() self:Animate(false) end)
+    table.insert(Window.ThemeHooks, function(Goal)
+        Theme.Remap(self.Gui, self.Palette, Goal)
+        self.Palette = Goal
+    end)
+    table.insert(Window.CleanupHooks, function() self.Gui:Destroy() end)
 end
 
 return Island
