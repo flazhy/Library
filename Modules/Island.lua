@@ -1,19 +1,18 @@
 local Library = ...
 local Services = Library.Services
 local Motor = Library.Motor
-local Theme = Library.Theme
 local Helpers = Library.Helpers
 local Kit = Library.Kit
 
 local New, Corner, Stroke = Helpers.New, Helpers.Corner, Helpers.Stroke
 local Island = {}
 Island.__index = Island
-local Size = { Small = 44, Wide = 336, Tall = 210, Least = 156, Most = 284, Margin = 8 }
+local Size = { Small = 44, Wide = 320, Tall = 152, Least = 156, Most = 284, Margin = 8 }
 
 function Island.Create(Window: any)
     return setmetatable({
         Window = Window, Enabled = Window.Save:Get("_opt_ShowStatus", false) == true, Open = false, Shown = false, Data = nil,
-        Spot = { x = 0.5, y = 0 }, Tiles = {}, Loops = {},
+        Spot = { x = 0.5, y = 0 }, Tiles = {}, Beats = {}, Loops = {},
     }, Island)
 end
 
@@ -80,9 +79,16 @@ end
 function Island:Expand(Enabled: boolean)
     if Enabled == self.Open then return end
     self.Open = Enabled
-    self.Body.Visible = true
+    self.Body.Visible, self.Stop.Visible = true, Enabled
+    for _, v in ipairs(self.Beats) do v.Visible = not Enabled end
+    self.Title.Size, self.Detail.Size = UDim2.new(1, Enabled and -106 or -88, 0, 16), UDim2.new(1, Enabled and -106 or -88, 0, 15)
     self:Fill()
     self:Morph()
+    if Enabled then
+        self.Body.Position, self.StopZoom.Scale = UDim2.fromOffset(16, 44), 0.5
+        Motor.Tween(self.Body, { Position = UDim2.fromOffset(16, 60) }, 0.4, "Quint.Out")
+        Motor.Tween(self.StopZoom, { Scale = 1 }, 0.3, "Back.Out")
+    end
     Motor.Tween(self.Logo, { Size = UDim2.fromOffset(Enabled and 32 or 26, Enabled and 32 or 26) }, 0.25, "Back.Out")
     Motor.Tween(self.Head, { Size = UDim2.new(1, 0, 0, Enabled and 56 or Size.Small) }, 0.25, "Quint.Out", function()
         if not self.Open then self.Body.Visible = false end
@@ -111,7 +117,6 @@ function Island:Fill()
         local Stat = Data.Stats[k]
         v.Name.Text, v.Value.Text = Stat and Stat[1] or "", Stat and Stat[2] or ""
     end
-    self.Window.TSet(self.More, Data.Waiting > 0 and "Running list (" .. Data.Waiting + 1 .. ")" or "Running list")
 end
 
 function Island:Push(Data: { [string]: any }?)
@@ -169,15 +174,17 @@ function Island:Build()
             Name = "Beat", BackgroundColor3 = Palette.AccentLight, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -34 + i * 6, 0.5, 0),
             Size = UDim2.fromOffset(3, 5), ZIndex = 43, Children = { Corner(0, 1) },
         }, self.Head)
+        self.Beats[i] = Beat
         self.Loops[#self.Loops + 1] = Services.TweenService:Create(Beat, TweenInfo.new(0.34 + i % 2 * 0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, i * 0.09), { Size = UDim2.fromOffset(3, 16) })
     end
     self:BuildBody(Palette)
+    self:BuildStop(Palette)
     self:BindInput()
 end
 
 function Island:BuildBody(Palette: any)
     local Window = self.Window
-    self.Body = New("Frame", { Name = "Details", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 58), Size = UDim2.fromOffset(Size.Wide - 28, 146), Visible = false, ZIndex = 41 }, self.Frame)
+    self.Body = New("Frame", { Name = "Details", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(Size.Wide - 32, 80), Visible = false, ZIndex = 41 }, self.Frame)
     self.TargetName = Kit.Plain(Window, "", "Small", { Name = "Target", Size = UDim2.new(1, -48, 0, 16), Truncate = true, ZIndex = 42, Parent = self.Body })
     self.TargetLeft = Kit.Plain(Window, "", "Tag", {
         Name = "Health", Anchor = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(44, 16), Align = Enum.TextXAlignment.Right, ZIndex = 42, Parent = self.Body,
@@ -188,36 +195,28 @@ function Island:BuildBody(Palette: any)
     self.Bar = New("Frame", { Name = "Bar", Size = UDim2.fromScale(0, 1), ZIndex = 43, Children = { Corner(0, 1) } }, Track)
     Kit.Tone(self.Bar, Palette.Accent, Palette.AccentLight, 0)
     for i = 1, 4 do
-        local Tile = New("Frame", {
-            Name = "Stat", BackgroundColor3 = Palette.Tile, Position = UDim2.new((i - 1) / 4, (i - 1) * 2, 0, 40), Size = UDim2.new(0.25, -6, 0, 50), ZIndex = 42,
-            Children = { Corner(Theme.Radius.Tile) },
-        }, self.Body)
+        local Cell = New("Frame", { Name = "Stat", BackgroundTransparency = 1, Position = UDim2.new((i - 1) / 4, 0, 0, 42), Size = UDim2.new(0.25, 0, 0, 38), ZIndex = 42 }, self.Body)
+        if i > 1 then New("Frame", { Name = "Divider", BackgroundColor3 = Palette.Line, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(1, 22), ZIndex = 42 }, Cell) end
         self.Tiles[i] = {
-            Value = Kit.Plain(Window, "", "Head", { Name = "Value", TextSize = 13, Position = UDim2.fromOffset(4, 8), Size = UDim2.new(1, -8, 0, 17), Align = Enum.TextXAlignment.Center, Truncate = true, ZIndex = 43, Parent = Tile }),
-            Name = Kit.Plain(Window, "", "Cap", { Name = "Name", TextSize = 11, Position = UDim2.fromOffset(4, 26), Size = UDim2.new(1, -8, 0, 14), Align = Enum.TextXAlignment.Center, Truncate = true, ZIndex = 43, Parent = Tile }),
+            Value = Kit.Plain(Window, "", "Head", { Name = "Value", TextSize = 13, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, 18), Align = Enum.TextXAlignment.Center, Truncate = true, ZIndex = 43, Parent = Cell }),
+            Name = Kit.Plain(Window, "", "Cap", { Name = "Name", TextSize = 11, Position = UDim2.fromOffset(4, 21), Size = UDim2.new(1, -8, 0, 14), Align = Enum.TextXAlignment.Center, Truncate = true, ZIndex = 43, Parent = Cell }),
         }
     end
-    local function Action(Text: string, Left: number, Wide: number, Callback: () -> ()): TextButton
-        local Button = Kit.ActionButton(Window, self.Body, Text, { Variant = "Soft", Width = Wide, Height = 34, PadX = 6, TextSize = 13, ZIndex = 43 })
-        Button.Position = UDim2.fromOffset(Left, 104)
-        Button.Activated:Connect(function()
-            Window:BumpAction()
-            Callback()
-        end)
-        return Button
-    end
-    Action("Stop", 0, 74, function()
+end
+
+function Island:BuildStop(Palette: any)
+    self.Stop = New("TextButton", {
+        Name = "Stop", BackgroundColor3 = Palette.Bad, BackgroundTransparency = 0.84, Text = "", AutoButtonColor = false, Visible = false, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(34, 34), ZIndex = 44, Children = { Corner(0, 1) },
+    }, self.Head)
+    self.StopZoom = New("UIScale", { Scale = 0.5 }, self.Stop)
+    Kit.Icon(self.Stop, Kit.Icons.power, 16, Palette.Bad, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 45 })
+    self.Stop.MouseEnter:Connect(function() Motor.Tween(self.Stop, { BackgroundTransparency = 0.7 }, 0.14, "Quad.Out") end)
+    self.Stop.MouseLeave:Connect(function() Motor.Tween(self.Stop, { BackgroundTransparency = 0.84 }, 0.14, "Quad.Out") end)
+    self.Stop.Activated:Connect(function()
+        self.Window:BumpAction()
         if self.Data and self.Data.Stop then self.Data.Stop() end
-    end)
-    Action("Show in menu", 82, 108, function()
-        local Entry = self.Data and self.Data.Entry
         self:Expand(false)
-        if not Window.UIVisible then Window:ToggleUI(true) end
-        if Entry then Window:NavigateToSearchEntry(Entry) end
-    end)
-    self.More = Action("Running list", 198, 110, function()
-        self:Expand(false)
-        Window.ActivePanel.Toggle()
     end)
 end
 
