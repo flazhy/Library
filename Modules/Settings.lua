@@ -237,24 +237,22 @@ function WindowMT:BuildSwitchSettings(Scroll: ScrollingFrame)
         self.KeybindValueLabel.Text = "..."
     end)
     local ScaleSlider
-    self.ScaleSliderSet = function(Value) if ScaleSlider then ScaleSlider.Set(Value) end end
-    ScaleSlider = MiniSlider(self, Scroll, "UI Scale", self.UIScaleMin, self.UIScaleMax, 0.05,
-        math.clamp(tonumber(self.Save:Get("_opt_UIScale", self.UIScaleDefault)) or self.UIScaleDefault, self.UIScaleMin, self.UIScaleMax),
-        function(Value) return math.floor(Value * 100 + 0.5) .. "%" end,
-        function(Value, Final)
-            if Final then
-                self.CommitScaleJob = nil
-                self.PendingScale = nil
-                self:ApplyUIScale(Value)
-                if self.ScaleSliderSet then self.ScaleSliderSet(Value) end
-            else
-                self.PreferredScale = Value
-                self.DesignScale = Value
-                self:SetUIScalePreview(Value)
-                self:CommitUIScaleSoon(Value)
-                if self.ScaleSliderSet then self.ScaleSliderSet(Value) end
-            end
-        end, NextOrder())
+    local function ShowScale(Value: number)
+        local Low, High = self:ScaleRange()
+        ScaleSlider.Show((Value - Low) / (High - Low), false)
+        ScaleSlider.SetValueText(math.floor(Value * 100 + 0.5) .. "%")
+    end
+    ScaleSlider = Kit.Slider(self, Scroll, {
+        Name = "MiniSlider", Title = "UI Scale", Order = NextOrder(), Editable = false,
+        OnInput = function(Ratio: number, Final)
+            local Low, High = self:ScaleRange()
+            local Value = math.floor((Low + (High - Low) * Ratio) * 100 + 0.5) / 100
+            if Final then self:ApplyUIScale(Value) end
+            ShowScale(Value)
+        end,
+    })
+    ShowScale(self.CurrentEffectiveScale or self.UIScaleDefault)
+    self:AddResizeHook(function() ShowScale(self.CurrentEffectiveScale) end)
     return NextOrder
 end
 

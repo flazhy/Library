@@ -238,25 +238,17 @@ end
 
 function WindowMT:ScaleFromStored()
     local Stored = tonumber(self.Save:Get("_opt_UIScale", nil))
-    if Stored then return math.clamp(Stored, self.UIScaleMin, self.UIScaleMax) end
+    if Stored then return math.clamp(Stored, self.FitScaleMin, self.UIScaleMax) end
     return self.UIScaleDefault
 end
 
-function WindowMT:CommitUIScaleSoon(Value: any)
-    local Wanted = math.clamp(tonumber(Value) or self.UIScaleDefault, self.UIScaleMin, self.UIScaleMax)
-    self.PendingScale = Wanted
-    if self.CommitScaleJob then return end
-    self.CommitScaleJob = task.delay(0.6, function()
-        self.CommitScaleJob = nil
-        if self.PendingScale == nil then return end
-        local Amount = self.PendingScale
-        self.PendingScale = nil
-        self:ApplyUIScale(Amount)
-    end)
+function WindowMT:ScaleRange(): (number, number)
+    local High = math.min(self:FitScaleFor(self.DesignW, self.DesignH), self.UIScaleMax)
+    return math.min(self.UIScaleMin, High * 0.6), High
 end
 
 function WindowMT:ApplyUIScale(Scale: any, Silent: boolean?)
-    local Wanted = math.clamp(tonumber(Scale) or self.UIScaleDefault, self.UIScaleMin, self.UIScaleMax)
+    local Wanted = math.clamp(tonumber(Scale) or self.UIScaleDefault, self.FitScaleMin, self.UIScaleMax)
     local Effective = self:SetUIScalePreview(Wanted)
     self.DesignScale = Wanted
     self.PreferredScale = Wanted

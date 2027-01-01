@@ -904,9 +904,7 @@ function Kit:BindSlider(Window: any, Options: { [string]: any }, Hit: any, Api: 
         if not ActiveInput then return end
         local IsMouseRelease = ActiveInput.UserInputType == Enum.UserInputType.MouseButton1
             and Input.UserInputType == Enum.UserInputType.MouseButton1
-        local IsTouchRelease = ActiveInput.UserInputType == Enum.UserInputType.Touch
-            and Input.UserInputType == Enum.UserInputType.Touch
-        if Input ~= ActiveInput and not IsMouseRelease and not IsTouchRelease then return end
+        if Input ~= ActiveInput and not IsMouseRelease then return end
         ActiveInput = nil
         if Window.ActiveSlider == Api then Window.ActiveSlider = nil end
         if ReleaseScroll then ReleaseScroll() end
