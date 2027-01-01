@@ -100,6 +100,7 @@ function ActivePanel.Create(Window: any)
             Children = { Corner(Radius.Card), Stroke(Palette.Line, 0.3, 1) },
         }, Window.ScreenGui)
         Kit.Tone(Frame, Palette.CardLit, Palette.Card, 90)
+        Kit.Toon:Mark(Window, Frame:FindFirstChildOfClass("UIStroke"), "Edge")
         Scale = New("UIScale", { Scale = PanelScale() }, Frame)
         Header = New("Frame", {
             Name = "Header", BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, Head), ZIndex = 31,

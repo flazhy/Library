@@ -25,7 +25,8 @@ Theme.Fonts = {
 Theme.Radius = { Window = 16, Card = 12, Tile = 10, Chip = 8, Small = 6 }
 
 function Theme.Mix(First: any, Second: any, Table: any)
-    return Color3.new(First.R + (Second.R - First.R) * Table, First.G + (Second.G - First.G) * Table, First.B + (Second.B - First.B) * Table)
+    local Color = First:Lerp(Second, Table)
+    return Color3.fromRGB(math.round(Color.R * 255), math.round(Color.G * 255), math.round(Color.B * 255))
 end
 
 local function Linear(Value: any)
@@ -50,13 +51,7 @@ function Theme.OnColor(Background: any, Dark: any)
     return Dark
 end
 
-local function Make(Display: any, Colors: any)
-    local Table = { DisplayName = Display }
-    for _, v in ipairs(Theme.Base) do
-        local Value = Colors[v]
-        Table[v] = Rgb(Value[1], Value[2], Value[3])
-    end
-    Table.Well = Colors.Well and Rgb(Colors.Well[1], Colors.Well[2], Colors.Well[3]) or Theme.Mix(Table.Body, Color3.new(0, 0, 0), 0.06)
+local function Derive(Table: any)
     Table.BodyLit = Theme.Mix(Table.Body, Table.Accent, 0.10)
     Table.CardLit = Theme.Mix(Table.Card, Table.Accent, 0.08)
     Table.HeroLit = Theme.Mix(Table.Card, Table.Accent, 0.30)
@@ -71,6 +66,16 @@ local function Make(Display: any, Colors: any)
     })
     Table.PreviewColors = { Table.Accent, Table.AccentDark, Table.AccentLight }
     return Table
+end
+
+local function Make(Display: any, Colors: any)
+    local Table = { DisplayName = Display }
+    for _, v in ipairs(Theme.Base) do
+        local Value = Colors[v]
+        Table[v] = Rgb(Value[1], Value[2], Value[3])
+    end
+    Table.Well = Colors.Well and Rgb(Colors.Well[1], Colors.Well[2], Colors.Well[3]) or Theme.Mix(Table.Body, Color3.new(0, 0, 0), 0.06)
+    return Derive(Table)
 end
 
 local Status = { Good = { 72, 218, 142 }, Warn = { 239, 204, 97 }, Bad = { 255, 92, 120 } }
@@ -112,18 +117,20 @@ Theme.Themes = {
         Accent = { 255, 122, 32 }, AccentLight = { 255, 176, 98 }, AccentDark = { 190, 76, 12 },
         Text = { 255, 249, 244 }, SubText = { 246, 208, 172 }, Mute = { 192, 152, 122 },
     })),
-    Christmas = Make("Christmas", WithStatus({
-        Body = { 8, 22, 16 }, Card = { 15, 39, 27 }, Tile = { 22, 53, 35 }, Line = { 53, 101, 67 }, Track = { 35, 75, 48 },
-        Well = { 9, 29, 19 }, Accent = { 205, 43, 65 }, AccentLight = { 255, 211, 91 }, AccentDark = { 137, 22, 39 },
-        Text = { 255, 251, 235 }, SubText = { 218, 235, 193 }, Mute = { 151, 178, 146 },
-    })),
 }
 
-local ChristmasTheme = Theme.Themes.Christmas
-ChristmasTheme.Good = Rgb(72, 202, 113)
-ChristmasTheme.Warn = Rgb(255, 205, 87)
-ChristmasTheme.Bad = Rgb(255, 78, 88)
-ChristmasTheme.PreviewColors = { ChristmasTheme.Accent, Rgb(31, 145, 78), ChristmasTheme.AccentLight }
+Theme.Toons = {}
+
+for k, v in pairs(Theme.Themes) do
+    local Table = table.clone(v)
+    for n, i in pairs({ Body = 0.2, Card = 0.3, Tile = 0.4, Track = 0.25 }) do Table[n] = Theme.Mix(v[n], v.Accent, i) end
+    Table.Well, Table.Line = Theme.Mix(v.Body, v.Accent, 0.12), Theme.Mix(v.Body, Color3.new(0, 0, 0), 0.4)
+    Table.SubText, Table.Mute = Theme.Mix(v.SubText, v.Text, 0.4), Theme.Mix(v.Mute, v.Text, 0.35)
+    Table.Toon = true
+    Theme.Toons[k] = Derive(Table)
+end
+
+function Theme:Pick(Name: string, Toon: boolean?) return (Toon and self.Toons or self.Themes)[Name] end
 
 local function Key(Color: Color3)
     return math.floor(Color.R * 255 + 0.5) * 65536 + math.floor(Color.G * 255 + 0.5) * 256 + math.floor(Color.B * 255 + 0.5)
@@ -160,34 +167,29 @@ local function ColorsOf(Object: Instance)
     return Props
 end
 
-function Theme.Remap(Root: Instance, From: any, Goal: any)
+function Theme.Fixer(From: any, Goal: any)
     local Map = Theme.RoleMap(From, Goal)
-    local Changed = 0
-    local function Fix(Object: Instance)
+    return function(Object: Instance)
         for _, v in ipairs(ColorsOf(Object)) do
-            local Target = Map[Key(Object[v])]
-            if Target then
-                Object[v] = Target
-                Changed +=  1
-            end
+            local Current = Object[v]
+            local Target = Map[Key(Current)]
+            if Target and Target ~= Current then Object[v] = Target end
         end
-        if Object:IsA("UIGradient") and Object.Name == "Tone" then
-            local Sequence = Object.Color
-            local Points, Dirty = {}, false
-            for k, v in ipairs(Sequence.Keypoints) do
-                local Target = Map[Key(v.Value)]
-                if Target then Dirty = true end
-                Points[k] = ColorSequenceKeypoint.new(v.Time, Target or v.Value)
-            end
-            if Dirty then
-                Object.Color = ColorSequence.new(Points)
-                Changed +=  1
-            end
+        if Object.ClassName ~= "UIGradient" or Object.Name ~= "Tone" then return end
+        local Points, Dirty = {}, false
+        for k, v in ipairs(Object.Color.Keypoints) do
+            local Target = Map[Key(v.Value)]
+            if Target then Dirty = true end
+            Points[k] = ColorSequenceKeypoint.new(v.Time, Target or v.Value)
         end
+        if Dirty then Object.Color = ColorSequence.new(Points) end
     end
+end
+
+function Theme.Remap(Root: Instance, From: any, Goal: any)
+    local Fix = Theme.Fixer(From, Goal)
     Fix(Root)
     for _, v in ipairs(Root:GetDescendants()) do Fix(v) end
-    return Changed
 end
 
 return Theme

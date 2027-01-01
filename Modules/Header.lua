@@ -134,21 +134,13 @@ end
 function WindowMT:ToggleUI(ForceState: boolean)
     local WantVisible = ForceState
     if WantVisible == nil then WantVisible = not self.UIVisible end
-    if WantVisible == self.UIVisible then return end
-    self.ToggleTransitionToken = (self.ToggleTransitionToken or 0) + 1
-    local TransitionToken = self.ToggleTransitionToken
+    if WantVisible == self.UIVisible or self.DestroyingWithSticker then return end
     self.UIVisible = WantVisible
-    if not WantVisible and self.StopIntro then self:StopIntro() end
+    self:StopIntro(true)
     if not WantVisible and self.OpenDropdown then self.OpenDropdown() end
     self.ToggleClose.Visible = true
     self.ToggleLogo.Visible = true
     if WantVisible then
-        if self.CloseBodyRestPosition then
-            Motor.CancelAll(self.Body)
-            self.Body.Position = self.CloseBodyRestPosition
-            self.CloseBodyRestPosition = nil
-        end
-        self.Body.Visible = false
         self:ClampBody()
         self:Reveal(true)
     elseif self.Lite or self.Minimized or self.Minimizing then
@@ -159,22 +151,6 @@ function WindowMT:ToggleUI(ForceState: boolean)
     else
         Motor.Finish(self.Body)
         self:SealIntro()
-        local RestPosition = self.Body.Position
-        self.CloseBodyRestPosition = RestPosition
-        local EndPosition = UDim2.new(RestPosition.X.Scale, RestPosition.X.Offset,
-            RestPosition.Y.Scale, RestPosition.Y.Offset + 16)
-        Motor.CancelAll(self.Curtain)
-        self.Curtain.BackgroundTransparency = 1
-        self.Curtain.Visible = true
-        Motor.Tween(self.Body, { Position = EndPosition }, 0.22, "Quint.In")
-        Motor.Tween(self.Curtain, { BackgroundTransparency = 0 }, 0.22, "Sine.In", function()
-            if TransitionToken ~= self.ToggleTransitionToken then return end
-            if not self.UIVisible then
-                self.Body.Visible = false
-                self.Body.Position = RestPosition
-            end
-            self.Curtain.Visible = false
-        end)
     end
 end
 
@@ -199,6 +175,7 @@ function Header:DialogButton(Owner: any, Parent: Instance, Text: string, Options
             Children = { Corner(Radius) },
         }, Parent)
         RegisterTranslatable(Quiet, Text)
+        Kit.Toon:Mark(Owner, Quiet, "Ink")
         return Quiet
     end
     local Slot = New("Frame", {
@@ -209,6 +186,7 @@ function Header:DialogButton(Owner: any, Parent: Instance, Text: string, Options
         Name = "Face", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1,
         Children = { Corner(Radius) },
     }, Slot)
+    Kit.Toon:Mark(Owner, Face, "Ink")
     if Kind == "danger" then
         Kit.Tone(Face, Palette.Bad, Theme.Mix(Palette.Bad, Color3.new(0, 0, 0), 0.25), 90)
     else
@@ -233,6 +211,7 @@ function Header:RowButton(Owner: any, Parent: Instance, Text: string, Options: {
         Children = { Corner(Theme.Radius.Chip) },
     }, Parent)
     RegisterTranslatable(Button, Text)
+    Kit.Toon:Mark(Owner, Button, "Ink")
     local Control = { Armed = false }
     local Token, Label = 0, Text
     local function Paint(Duration: number)
@@ -701,8 +680,9 @@ function WindowMT:BuildNotificationCenter(Scroll: ScrollingFrame)
                     Position = UDim2.fromOffset(0, 10), Size = UDim2.fromOffset(3, 42),
                     ZIndex = 3, Children = { Corner(0, 1) },
                 }, Row)
-                Kit.IconTile(Owner, Row, v.Icon or Kit.Icons.bell, 30, {
-                    Position = UDim2.fromOffset(14, 16), Fill = Palette.Track, Color = Accent,
+                local Art, Toon = Kit.Notices[v.Key], Palette.Toon == true
+                Kit.IconTile(Owner, Row, Art and Art[Toon and 2 or 1] or v.Icon, 30, {
+                    Position = UDim2.fromOffset(14, 16), Fill = Palette.Track, Color = Accent, Natural = Art ~= nil and Toon,
                 })
                 Helpers.Label(v.Title or "", {
                     Name = "Title", Position = UDim2.fromOffset(56, 12), Size = UDim2.new(1, -140, 0, 18),
@@ -733,6 +713,11 @@ function WindowMT:BuildNotificationCenter(Scroll: ScrollingFrame)
         if Owner.NoticeBadgePaint then pcall(Owner.NoticeBadgePaint) end
     end
     Paint()
+    table.insert(self.ThemeHooks, function(Goal)
+        Palette = Goal
+        PaintChips()
+        Paint()
+    end)
 
     if self.UnsubNoticeLog then self.UnsubNoticeLog() end
     self.UnsubNoticeLog = self.Library.Notifications:SubscribeLog(function()
@@ -916,36 +901,24 @@ local function RoleColor(Palette: any, Role: any)
 end
 
 function WindowMT:BuildCredits(Scroll: ScrollingFrame)
-    local Credits = self.Config.Credits or {}
     local Palette = self:Theme()
-    if #Credits == 0 then
-        Tlabel("No credits were provided.", {
-            Size = UDim2.new(1, 0, 0, 40), Font = Enum.Font.GothamMedium, TextSize = 13, Color = Palette.Mute,
-            Align = Enum.TextXAlignment.Center, Parent = Scroll,
-        })
-        return
-    end
     Kit.SectionTitle(self, Scroll, "Contributors", 0)
-    for k, v in ipairs(Credits) do
+    for k, v in ipairs(Kit.Credits.Team) do
         local Role = v.Role or "Developer"
         local Name = v.Name or "Unknown"
         local SocialUrl = v.Url or ""
         local Right = SocialUrl ~= "" and 124 or 20
         local Card = Kit.Card(self, Scroll, { Name = "CreditCard", Height = 68, Order = k })
-        local Avatar = New("Frame", {
-            Name = "Avatar", BackgroundColor3 = Palette.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(40, 40), Children = { Corner(0, 1) },
+        New("ImageLabel", {
+            Name = "Avatar", BackgroundColor3 = Palette.Well, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Image = v.Icon,
+            Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(50, 50), Children = { Corner(0, 1) },
         }, Card)
-        Helpers.Label(string.upper(string.sub(tostring(Name), 1, 1)), {
-            Size = UDim2.new(1, 0, 1, 0), Font = Enum.Font.GothamBlack, TextSize = 17, Color = RoleColor(Palette, Role),
-            Align = Enum.TextXAlignment.Center, Parent = Avatar,
-        })
         Helpers.Label(Name, {
-            Position = UDim2.fromOffset(68, 14), Size = UDim2.new(1, -(68 + Right), 0, 20),
+            Position = UDim2.fromOffset(76, 14), Size = UDim2.new(1, -(76 + Right), 0, 20),
             Font = Enum.Font.GothamBold, TextSize = 15, Color = Palette.Text, Truncate = true, Parent = Card,
         })
         Helpers.Label(Role, {
-            Position = UDim2.fromOffset(68, 36), Size = UDim2.new(1, -(68 + Right), 0, 16),
+            Position = UDim2.fromOffset(76, 36), Size = UDim2.new(1, -(76 + Right), 0, 16),
             Font = Enum.Font.GothamMedium, TextSize = 13, Color = RoleColor(Palette, Role), Truncate = true, Parent = Card,
         })
         if SocialUrl ~= "" then

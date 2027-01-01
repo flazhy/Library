@@ -33,6 +33,7 @@ local FontWeight = {
     SourceSansSemibold = "Bold", ArialBold = "Bold",
 }
 
+local ToonFont = { Regular = "Nunito", Bold = "FredokaOne" }
 local FontOriginal = setmetatable({}, { __mode = "k" })
 local FontHooked = setmetatable({}, { __mode = "k" })
 local FontByName = {}
@@ -215,6 +216,9 @@ function WindowMT:BuildSwitchSettings(Scroll: ScrollingFrame)
         function() return self.Lite == true end,
         function(Value) self:SetLite(Value) end)
     self.LiteSwitch = LiteSwitch
+    SwitchRow("Cartoony", "Chunky cartoon look for any theme",
+        function() return self.Library.Toon == true end,
+        function(Value) self:SetCartoony(Value) end)
     self.Island.Row = SwitchRow("Show Status", nil,
         function() return self.Island.Enabled end,
         function(Value) self.Island:SetEnabled(Value) end)
@@ -296,7 +300,7 @@ function WindowMT:BuildScaleSettings(Scroll: ScrollingFrame, NextOrder: (...any)
             v.apply.Visible = not Active
         end
     end
-    for _, v in ipairs({ "Default Quantum", "Purple", "Crimson", "Ocean", "Emerald", "Sunset", "Christmas" }) do
+    for _, v in ipairs({ "Default Quantum", "Purple", "Crimson", "Ocean", "Emerald", "Sunset" }) do
         local TData = self.Library.Themes[v]
         local Card, Parts = Kit.Card(self, Scroll, { Button = true, Name = "ThemeCard", Height = 54, Order = NextOrder() })
         local Swatches = {}
@@ -381,12 +385,14 @@ function WindowMT:SetFontPreset(Name: string, Silent: boolean?): boolean
     local Preset = FontByName[Name]
     if not Preset then return false end
     self.FontPreset = Preset
-    self.Library.FontPreset = Preset
-    local Roots = { self.ScreenGui, self.Library.Notifications.GUI }
-    for _, v in ipairs(Roots) do
+    local Shown = not Preset.Regular and self:Theme().Toon and ToonFont or Preset
+    self.Library.FontPreset = Shown
+    local Toasts = self.Library.Notifications.GUI
+    for _, v in ipairs({ self.ScreenGui, Toasts }) do
         HookFonts(v, function() return self.Library.FontPreset end)
-        for _, n in ipairs(v:GetDescendants()) do StyleFont(n, Preset) end
     end
+    Kit.Toon:Sweep(self, { function(Object: Instance) StyleFont(Object, Shown) end })
+    for _, v in ipairs(Toasts and Toasts:GetDescendants() or {}) do StyleFont(v, Shown) end
     if not Silent then
         self.Save:Save("_opt_Font", Preset.Name)
         self.Library:Notify({ Title = "Font", Description = Preset.Name .. " font applied." }, { Time = 2 })

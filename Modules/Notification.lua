@@ -8,7 +8,7 @@ local Kit = Library.Kit
 local New, Rgb = Helpers.New, Helpers.Rgb
 local Corner, Stroke = Helpers.Corner, Helpers.Stroke
 local White = Color3.new(1, 1, 1)
-local FullWidth, Pad, Icon, Gap = 288, 12, 30, 10
+local FullWidth, Pad, Icon, Gap = 296, 12, 34, 11
 local SlotGap = 8
 local ExitSlide, ExitFold, ExitReach = 0.3, 0.26, 72
 local Chip = Icon + Pad * 2
@@ -16,10 +16,10 @@ local TextWidth = FullWidth - Pad * 2 - Icon - Gap
 local DescriptionSize = 13
 
 local Kinds = {
-    success = { Kit.Icons.checkCircle, "Good" },
-    warning = { Kit.Icons.alert, "Warn" },
-    error = { Kit.Icons.xCircle, "Bad" },
-    info = { Kit.Icons.info, "Accent" },
+    success = { "success", "Good" },
+    warning = { "warning", "Warn" },
+    error = { "error", "Bad" },
+    info = { "info", "Accent" },
 }
 
 local Notification = {}
@@ -49,7 +49,7 @@ function Notification:SetEnabled(Enabled: boolean)
     for k in pairs(self.LogHooks) do pcall(k, nil) end
 end
 
-function Notification:PushLog(Config: any, Kind: string, Accent: Color3, IconId: any, Buttons: any)
+function Notification:PushLog(Config: any, Kind: string, Accent: Color3, IconId: any, Buttons: any, Key: string?)
     if not self:IsEnabled() then return nil end
     local Entry = {
         Title = Config.Title or "Notification",
@@ -58,6 +58,7 @@ function Notification:PushLog(Config: any, Kind: string, Accent: Color3, IconId:
         Type = string.lower(tostring(Config.Type or Config.Kind or "info")),
         Accent = Accent,
         Icon = IconId,
+        Key = Key,
         At = os.time(),
         Clock = os.clock(),
         Buttons = Buttons,
@@ -185,10 +186,10 @@ function Notification:BuildCard(Accent: Color3, IconId: any, Card: any)
     }, Body)
     local IconTile = New("Frame", {
         Name = "IconTile", BackgroundColor3 = White, BorderSizePixel = 0, Size = UDim2.fromOffset(Icon, Icon), ZIndex = 1003,
-        Children = { Corner(8) },
+        Children = { Corner(10) },
     }, Head)
     local TileTone = Kit.Tone(IconTile, Accent, Accent, 45)
-    local IconImage = Kit.Icon(IconTile, IconId, 16, White, {
+    local IconImage = Kit.Icon(IconTile, IconId, 20, White, {
         Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 1004,
     })
     local TextColumn = New("Frame", {
@@ -241,7 +242,7 @@ function Notification:BuildTimer(ButtonsList: any, HasButtons: any, Pick: any, A
     end
     local Track = New("Frame", {
         Name = "ProgressBarBackground", BackgroundColor3 = Pick("Track"), BackgroundTransparency = 1, BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 3), LayoutOrder = 3, ZIndex = 1003, Children = { Corner(0, 1) },
+        Size = UDim2.new(1, 0, 0, 4), LayoutOrder = 3, ZIndex = 1003, Children = { Corner(0, 1) },
     }, Body)
     local FillBar = New("Frame", {
         Name = "ProgressBarFill", BackgroundColor3 = White, BackgroundTransparency = 1, BorderSizePixel = 0,
@@ -307,15 +308,17 @@ function Notification:Notify(Config: any, Extra: any)
     local Pick = self.ThemeColor
     local Kind = Kinds[string.lower(tostring(Config.Type or Config.Kind or ""))]
     local Accent = Kind and Pick(Kind[2]) or Pick("Accent")
-    local IconId = ResolveIcon(Config.Icon, Kind and Kind[1] or Kit.Icons.bell)
-    self:PushLog(Config, Kind and (Config.Type or Config.Kind) or "info", Accent, IconId, ButtonsList)
+    local Key = Kind and Kind[1] or "bell"
+    local IconId = ResolveIcon(Config.Icon, Kit.Notices[Key][1])
+    if IconId ~= Kit.Notices[Key][1] then Key = nil end
+    self:PushLog(Config, Kind and (Config.Type or Config.Kind) or "info", Accent, IconId, ButtonsList, Key)
     local DescriptionFont = Enum.Font.Gotham
     local DescriptionHeight = 0
     if Description ~= "" then
         DescriptionHeight = math.max(Services.TextService:GetTextSize(Description, DescriptionSize, DescriptionFont, Vector2.new(TextWidth, 10000)).Y, 14)
     end
     local HeadHeight = math.max(Icon, 16 + 2 + DescriptionHeight)
-    local TotalHeight = Pad + HeadHeight + (HasButtons and (Gap + 28) or 0) + Gap + 3 + Pad
+    local TotalHeight = Pad + HeadHeight + (HasButtons and (Gap + 28) or 0) + Gap + 4 + Pad
     local Host = New("Frame", {
         Name = "Toast", AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
         Size = UDim2.fromOffset(FullWidth, 0), ZIndex = 1000,
@@ -324,7 +327,7 @@ function Notification:Notify(Config: any, Extra: any)
     local Card = New("Frame", {
         Name = "Card", BackgroundColor3 = White, BorderSizePixel = 0, ClipsDescendants = true,
         Size = UDim2.new(1, 0, 1, -SlotGap), ZIndex = 1001,
-        Children = { Corner(12), CardStroke },
+        Children = { Corner(14), CardStroke },
     }, Host)
     local CardTone = Kit.Tone(Card, Accent, Accent, 0)
     local Body, TileTone, IconImage, TextColumn = self:BuildCard(Accent, IconId, Card)
@@ -335,7 +338,7 @@ function Notification:Notify(Config: any, Extra: any)
         Size = UDim2.new(1, -44, 1, 0), Font = Enum.Font.GothamBold, TextSize = 14, Color = Pick("Text"),
         Truncate = true, TextTransparency = 1, ZIndex = 1004, Parent = TitleRow,
     })
-    local CooldownLabel = Helpers.Label("(" .. math.ceil(DisplayTime) .. "s)", {
+    local CooldownLabel = Helpers.Label(math.ceil(DisplayTime) .. "s", {
         Anchor = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 40, 1, 0),
         Font = Enum.Font.GothamMedium, TextSize = 12, Color = Pick("Mute"), Align = Enum.TextXAlignment.Right,
         TextTransparency = 1, ZIndex = 1004, Parent = TitleRow,
@@ -354,12 +357,25 @@ function Notification:Notify(Config: any, Extra: any)
         local Enabled = KindColor == Pick("Accent") and Pick("OnAccent") or Theme.OnColor(KindColor, Dark)
         local Hi = Theme.Mix(KindColor, White, 0.2)
         local Lo = Theme.Mix(KindColor, Color3.new(0, 0, 0), 0.3)
-        CardTone.Color = ColorSequence.new(Theme.Mix(Pick("Card"), KindColor, 0.34), Pick("Body"))
-        CardStroke.Color = KindColor
+        local Toon = Pick("Toon") == true
+        local Art = Toon and Key ~= nil
+        local Face = Theme.Mix(Pick("Tile"), KindColor, 0.16)
+        local Lip = Theme.Mix(Face, Color3.new(0, 0, 0), 0.3)
+        CardTone.Rotation = Toon and 90 or 0
+        CardTone.Color = Toon and ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Face), ColorSequenceKeypoint.new(0.94, Face),
+            ColorSequenceKeypoint.new(0.942, Lip), ColorSequenceKeypoint.new(1, Lip),
+        }) or ColorSequence.new(Theme.Mix(Pick("Card"), KindColor, 0.34), Pick("Body"))
+        CardStroke.Color = Toon and Pick("Line") or KindColor
+        CardStroke.Transparency, CardStroke.Thickness = Toon and 0 or 0.4, Toon and 3 or 1
+        Card:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, Toon and 18 or 14)
+        IconImage.Parent.BackgroundTransparency = Art and 1 or 0
+        IconImage.Image = Key and Kit.Notices[Key][Toon and 2 or 1] or IconId
+        IconImage.Size = UDim2.fromOffset(Art and 40 or 20, Art and 40 or 20)
         TileTone.Color = ColorSequence.new(Hi, Lo)
-        IconImage.ImageColor3 = Enabled
-        FillTone.Color = ColorSequence.new(Lo, Hi)
-        Track.BackgroundColor3 = Pick("Track")
+        IconImage.ImageColor3 = Art and White or Enabled
+        FillTone.Color = Toon and ColorSequence.new(Hi) or ColorSequence.new(Lo, Hi)
+        Track.BackgroundColor3 = Toon and Pick("Line") or Pick("Track")
         TitleLabel.TextColor3 = Pick("Text")
         CooldownLabel.TextColor3 = Pick("Mute")
         DescriptionLabel.TextColor3 = Pick("SubText")
@@ -408,7 +424,7 @@ function Notification:Notify(Config: any, Extra: any)
         Host.Size = UDim2.fromOffset(FullWidth, From + SlotGap)
         Card.Size = UDim2.fromOffset(FullWidth, From)
         Card.Position = UDim2.fromOffset(0, 0)
-        Motor.Tween(Card, { Position = UDim2.fromOffset(FullWidth + ExitReach, 0) }, ExitSlide, "Quad.In")
+        Motor.Tween(Card, { Position = UDim2.fromOffset(FullWidth + ExitReach, 0) }, ExitSlide, Pick("Toon") == true and "Back.In" or "Quad.In")
         task.wait(ExitSlide * 0.75)
         Motor.Tween(Host, { Size = UDim2.fromOffset(FullWidth, 0) }, ExitFold, "Quint.InOut")
         task.wait(ExitFold + 0.03)
@@ -436,8 +452,13 @@ function Notification:Notify(Config: any, Extra: any)
         Fill.Size = UDim2.new(1, 0, 1, 0)
         Motor.Tween(Fill, { Size = UDim2.new(0, 0, 1, 0) }, math.max(Seconds, 0.05), "Linear")
     end
-    Card.Position = UDim2.fromOffset(24, 0)
-    Motor.Tween(Card, { Position = UDim2.fromOffset(0, 0) }, 0.32, "Quint.Out")
+    local Toon = Pick("Toon") == true
+    local IconPop = New("UIScale", { Name = "Pop", Scale = 0.3 }, IconImage)
+    IconImage.Rotation = Toon and -40 or 0
+    Card.Position = UDim2.fromOffset(Toon and 130 or 60, 0)
+    Motor.Tween(Card, { Position = UDim2.fromOffset(0, 0) }, Toon and 0.5 or 0.42, Toon and "Back.Out" or "Quint.Out")
+    Motor.Tween(IconPop, { Scale = 1 }, 0.45, "Back.Out")
+    Motor.Tween(IconImage, { Rotation = 0 }, 1, "Elastic.Out")
     Motor.Tween(Host, { Size = UDim2.fromOffset(FullWidth, TotalHeight + SlotGap) }, 0.32, "Quint.Out")
     task.delay(0.04, function()
         if IsDismissed then return end
@@ -450,7 +471,7 @@ function Notification:Notify(Config: any, Extra: any)
     task.spawn(function()
         while Remaining > 0 and not IsDismissed do
             if CooldownLabel and CooldownLabel.Parent then
-                CooldownLabel.Text = "(" .. math.ceil(Remaining) .. "s)"
+                CooldownLabel.Text = math.ceil(Remaining) .. "s"
             end
             task.wait(1)
             Remaining -=  1
@@ -462,7 +483,7 @@ function Notification:Notify(Config: any, Extra: any)
         ResetTimer = function(NewTime)
             Remaining = NewTime or DisplayTime
             if CooldownLabel and CooldownLabel.Parent then
-                CooldownLabel.Text = "(" .. math.ceil(Remaining) .. "s)"
+                CooldownLabel.Text = math.ceil(Remaining) .. "s"
             end
             if Expanded and not IsDismissed then RunProgress(Remaining) end
             task.delay(0.05, Refit)

@@ -235,11 +235,37 @@ function WindowMT:SetupOnboarding()
     end
 end
 
-function WindowMT:StopIntro()
+local DoorOpen, DoorSolid = -0.56, 0.72
+
+local function DoorColor(Palette: any, Flip: boolean)
+    local Body, Line, Accent, Light = Palette.Body, Palette.Line, Palette.Accent, Palette.AccentLight
+    local Points = Palette.Toon and {
+        { 0, Body }, { 0.462, Body }, { 0.464, Line }, { 0.472, Line }, { 0.474, Accent }, { 0.49, Accent }, { 0.492, Line }, { 1, Line },
+    } or { { 0, Body }, { 0.3, Body }, { 0.46, Theme.Mix(Body, Accent, 0.24) }, { 0.49, Accent }, { 0.5, Light }, { 1, Light } }
+    local Keys = {}
+    for k, v in ipairs(Points) do
+        Keys[Flip and #Points + 1 - k or k] = ColorSequenceKeypoint.new(Flip and 1 - v[1] or v[1], v[2])
+    end
+    return ColorSequence.new(Keys)
+end
+
+function WindowMT:SetDoors(Goal: number, Duration: number?, Curve: string?)
+    for k, v in ipairs(self.IntroDoors) do
+        local Slide = { Offset = Vector2.new(k == 1 and Goal or -Goal, 0) }
+        if Duration then Motor.Tween(v, Slide, Duration, Curve) else Motor.Set(v, Slide) end
+    end
+end
+
+function WindowMT:StopIntro(Keep: boolean?)
     self.IntroToken = (self.IntroToken or 0) + 1
+    if self.Shell then
+        for _, v in ipairs(self.ShellParts) do Motor.CancelAll(v) end
+        self.Shell.Visible = false
+    end
     if not self.Intro then return end
     for _, v in ipairs(self.IntroParts) do Motor.CancelAll(v) end
     self.Intro.Visible = false
+    if not Keep then self:SetDoors(DoorOpen) end
 end
 
 function WindowMT:BuildIntro()
@@ -248,120 +274,194 @@ function WindowMT:BuildIntro()
         Name = "AvatarIntro", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Active = true,
         Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 70,
     }, self.Body)
-    local Wipe = New("UIGradient", {
-        Name = "Wipe", Rotation = 24, Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.36, 1), NumberSequenceKeypoint.new(0.42, 0.9),
-            NumberSequenceKeypoint.new(0.47, 0.62), NumberSequenceKeypoint.new(0.496, 0.32), NumberSequenceKeypoint.new(0.53, 0.14),
-            NumberSequenceKeypoint.new(0.6, 0), NumberSequenceKeypoint.new(1, 0),
-        }),
-    })
-    New("Frame", {
-        Name = "Cover", BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1), ZIndex = 2,
-        Children = { Corner(Theme.Radius.Window), Wipe },
-    }, Intro)
-    local Shade = New("Frame", {
+    self.IntroDoors = {}
+    for i = 1, 2 do
+        self.IntroDoors[i] = New("UIGradient", {
+            Name = "Door", Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, i - 1), NumberSequenceKeypoint.new(i == 1 and 0.5 or 0.498, i - 1),
+                NumberSequenceKeypoint.new(i == 1 and 0.502 or 0.5, 2 - i), NumberSequenceKeypoint.new(1, 2 - i),
+            }),
+        })
+        New("Frame", {
+            Name = "Cover", BackgroundColor3 = White, Size = UDim2.fromScale(1, 1), ZIndex = 2,
+            Children = { Corner(Theme.Radius.Window), self.IntroDoors[i] },
+        }, Intro)
+    end
+    self.IntroShade = New("Frame", {
         Name = "Shade", BackgroundColor3 = Palette.Accent, Size = UDim2.fromScale(1, 1), ZIndex = 2,
         Children = { Corner(Theme.Radius.Window), New("UIGradient", { Name = "Fade", Rotation = 66, Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.97), NumberSequenceKeypoint.new(0.45, 0.93), NumberSequenceKeypoint.new(1, 0.72),
         }) }) },
     }, Intro)
-    local Logo = New("ImageLabel", {
+    self.IntroBeam = New("Frame", {
+        Name = "Beam", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3,
+    }, Intro)
+    self.IntroPulse = Stroke(Palette.AccentLight, 1, 2)
+    self.IntroRing = New("Frame", {
+        Name = "Ring", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -22),
+        ZIndex = 3, Children = { Corner(0, 1), self.IntroPulse },
+    }, Intro)
+    self.IntroLogo = New("ImageLabel", {
         Name = "Logo", BackgroundTransparency = 1, Image = Kit.Logo, ScaleType = Enum.ScaleType.Fit,
         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -22), ZIndex = 3,
     }, Intro)
-    local Title = Kit.Plain(self, self.Title, "Title", {
+    self.IntroTitle = Kit.Plain(self, self.Title, "Title", {
         Name = "IntroTitle", Align = Enum.TextXAlignment.Center, Anchor = Vector2.new(0.5, 0),
         Size = UDim2.new(1, -40, 0, 20), ZIndex = 3, Parent = Intro,
     })
-    local Hint = Kit.Text(self, "Tap to skip", "Cap", {
+    self.IntroHint = Kit.Text(self, "Tap to skip", "Cap", {
         Name = "IntroHint", Align = Enum.TextXAlignment.Center, Anchor = Vector2.new(0.5, 0),
         Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(200, 18), ZIndex = 3, Parent = Intro,
     })
-    local Rail = New("Frame", {
-        Name = "Rail", BackgroundColor3 = Palette.Line, AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0.5, 66), ZIndex = 3, Children = { Corner(0, 1) },
-    }, Intro)
-    local Fill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), Children = { Corner(0, 1) } }, Rail)
-    Kit.Tone(Fill, Palette.Accent, Palette.AccentLight, 0)
-    self.Intro, self.IntroWipe, self.IntroLogo, self.IntroTitle = Intro, Wipe, Logo, Title
-    self.IntroHint, self.IntroRail, self.IntroFill, self.IntroShade = Hint, Rail, Fill, Shade
-    self.IntroParts = { Wipe, Shade, Logo, Title, Hint, Rail, Fill }
+    self.Intro = Intro
+    self.IntroParts = {
+        self.IntroDoors[1], self.IntroDoors[2], self.IntroShade, self.IntroBeam, self.IntroPulse, self.IntroRing,
+        self.IntroLogo, self.IntroTitle, self.IntroHint,
+    }
     Intro.Activated:Connect(function()
+        if not self.UIVisible or self.DestroyingWithSticker then return end
         self:StopIntro()
         if self.OnIntroFinished then self.OnIntroFinished() end
     end)
 end
 
-function WindowMT:PrepareIntro(Offset: any)
+function WindowMT:PrepareIntro(Offset: number)
     if not self.Intro then self:BuildIntro() end
-    self:StopIntro()
+    self:StopIntro(true)
     local Palette = self:Theme()
-    self.IntroWipe.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Palette.AccentDark), ColorSequenceKeypoint.new(0.45, Palette.AccentDark),
-        ColorSequenceKeypoint.new(0.488, Palette.Accent), ColorSequenceKeypoint.new(0.496, Palette.AccentLight),
-        ColorSequenceKeypoint.new(0.504, Palette.Accent), ColorSequenceKeypoint.new(0.56, Theme.Mix(Palette.Body, Palette.Accent, 0.22)),
-        ColorSequenceKeypoint.new(0.72, Palette.Body), ColorSequenceKeypoint.new(1, Palette.Body),
-    })
-    self.IntroWipe.Offset = Vector2.new(Offset, 0)
-    self.IntroLogo.ImageTransparency, self.IntroLogo.Size = 1, UDim2.fromOffset(80, 80)
-    self.IntroTitle.TextTransparency, self.IntroTitle.Position = 1, UDim2.new(0.5, 0, 0.5, 42)
-    self.IntroHint.TextTransparency, self.IntroShade.BackgroundTransparency = 1, 1
-    self.IntroRail.BackgroundTransparency, self.IntroRail.Size = 1, UDim2.fromOffset(40, 2)
-    self.IntroFill.BackgroundTransparency, self.IntroFill.Size = 0, UDim2.fromScale(0, 1)
+    for k, v in ipairs(self.IntroDoors) do v.Color = DoorColor(Palette, k == 2) end
+    self:SetDoors(Offset)
+    self.IntroShade.BackgroundTransparency, self.IntroHint.TextTransparency, self.IntroPulse.Transparency = 1, 1, 1
+    self.IntroBeam.BackgroundTransparency, self.IntroBeam.BackgroundColor3 = 0, Palette.Toon and Palette.Accent or Palette.AccentLight
+    self.IntroBeam.Size = Palette.Toon and UDim2.fromScale(0.06, 0) or UDim2.fromOffset(2, 0)
+    self.IntroRing.Size = UDim2.fromOffset(84, 84)
+    self.IntroLogo.ImageTransparency, self.IntroLogo.Size = 1, UDim2.fromOffset(60, 60)
+    self.IntroTitle.TextTransparency, self.IntroTitle.Position = 1, UDim2.new(0.5, 0, 0.5, 48)
     self.Intro.Visible = true
     return self.IntroToken
 end
 
-function WindowMT:SealIntro()
-    if self.Lite or not self.Body then return end
-    if self.Minimized or self.Minimizing then
-        self:StopIntro()
-        if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
-        return
+function WindowMT:BuildShell()
+    local Edge, Round = Stroke(White, 0, 2), Corner(Theme.Radius.Window)
+    self.Shell = New("Frame", {
+        Name = "Shell", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 2, Children = { Round, Edge },
+    }, self.ScreenGui)
+    local Logo = New("ImageLabel", {
+        Name = "Logo", BackgroundTransparency = 1, Image = Kit.Logo, ScaleType = Enum.ScaleType.Fit,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 2,
+    }, self.Shell)
+    self.ShellParts = { self.Shell, Round, Edge, Logo }
+end
+
+function WindowMT:Morph(Opening: boolean, Target: any)
+    if not self.Shell then self:BuildShell() end
+    local Palette, Scale, Root = self:Theme(), self.UIScale.Scale, self.ScreenGui.AbsolutePosition
+    local function Spot(Object: GuiObject)
+        local Size = Object.AbsoluteSize
+        local Middle = Object.AbsolutePosition - Root + Size / 2
+        return UDim2.fromOffset(Middle.X, Middle.Y), UDim2.fromOffset(Size.X, Size.Y)
     end
-    local Token = self:PrepareIntro(1.1)
-    Motor.Tween(self.IntroWipe, { Offset = Vector2.new(-1.1, 0) }, 0.22, "Sine.InOut")
-    task.delay(0.26, function()
-        if Token == self.IntroToken and not self.UIVisible then self:StopIntro() end
+    local FullSpot, FullSize = Spot(self.Body)
+    local SmallSpot, SmallSize = Spot(self.ToggleClose)
+    if Target then SmallSpot, SmallSize = FullSpot, UDim2.fromOffset(0, 0) end
+    local Full = {
+        { Position = FullSpot, Size = FullSize, BackgroundTransparency = 0 },
+        { CornerRadius = UDim.new(0, Theme.Radius.Window * Scale) }, { Transparency = 0 }, { Size = UDim2.fromOffset(92 * Scale, 92 * Scale) },
+    }
+    local Small = {
+        { Position = SmallSpot, Size = SmallSize, BackgroundTransparency = 1 },
+        { CornerRadius = UDim.new(0, SmallSize.Y.Offset / 2) }, { Transparency = 1 }, { Size = SmallSize },
+    }
+    local Logo = self.ShellParts[4]
+    self.Shell.BackgroundColor3 = Palette.Body
+    self.ShellParts[3].Color, self.ShellParts[3].Thickness = Palette.Toon and Palette.Line or Palette.Accent, Palette.Toon and 3 or 1.5
+    if not self.Morphing then Logo.ImageTransparency = Opening and 0 or 1 end
+    for k, v in ipairs(self.ShellParts) do
+        if not self.Morphing then Motor.Set(v, (Opening and Small or Full)[k]) end
+        Motor.Tween(v, (Opening and Full or Small)[k], 0.28, Opening and "Quint.Out" or "Quint.InOut")
+    end
+    Motor.Tween(Logo, { ImageTransparency = Opening and 1 or 0 }, Opening and 0.24 or 0.1, Opening and "Quad.In" or "Quad.Out")
+    self.Morphing, self.Shell.Visible = true, true
+end
+
+function WindowMT:SealIntro(Leave: (() -> ())?)
+    local Shown = self.Body.Visible
+    local Start = self.IntroDoors and math.min(self.IntroDoors[1].Offset.X, 0) or DoorOpen
+    task.spawn(function()
+        local Token
+        if Shown then
+            self.Morphing = false
+            Token = self:PrepareIntro(Start)
+            self:SetDoors(0, 0.2, "Quad.In")
+            task.wait(0.2)
+        else
+            self:StopIntro(true)
+            Token = self.IntroToken
+        end
+        if Token == self.IntroToken then
+            self.Body.Visible = false
+            if self.Intro then self.Intro.Visible = false end
+            self:Morph(false, Leave)
+            task.wait(0.28)
+        end
+        if Leave then return Leave() end
+        if Token ~= self.IntroToken then return end
+        self.Morphing, self.Shell.Visible = false, false
+        Motor.Set(self.TogglePulseScale, { Scale = 1.12 })
+        Motor.Tween(self.TogglePulseScale, { Scale = 1 }, 0.24, "Quint.Out")
     end)
 end
 
 function WindowMT:PlayIntro(Quick: any)
     if self.Lite or not self.Body or not self.HomeTab then return end
-    if self.Minimized then
-        if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
-        return
-    end
-    local Token = self:PrepareIntro(-1.1)
-    local function Stopped() return Token ~= self.IntroToken or self.Cleaned or not self.UIVisible or self.Lite end
+    local Start = self.IntroDoors and math.min(self.IntroDoors[1].Offset.X, 0) or 0
     task.spawn(function()
+        if Quick and not self.Body.Visible then
+            self:StopIntro(true)
+            local Flight = self.IntroToken
+            self:Morph(true)
+            task.wait(0.28)
+            if Flight ~= self.IntroToken then return end
+            self.Morphing, self.Body.Visible, Start = false, true, 0
+        end
+        local Token = self:PrepareIntro(Quick and Start or DoorSolid)
+        local function Stopped() return Token ~= self.IntroToken or self.Cleaned or not self.UIVisible or self.Lite end
+        local function Settle()
+            local Calm, Limit = 0, os.clock() + 3
+            while Calm < 4 and os.clock() < Limit and not Stopped() do Calm = task.wait() < 0.06 and Calm + 1 or 0 end
+        end
         if not Quick then
-            Motor.Tween(self.IntroShade, { BackgroundTransparency = 0 }, 0.6, "Sine.InOut")
-            Motor.Tween(self.IntroLogo, { ImageTransparency = 0 }, 0.45, "Sine.InOut")
-            Motor.Tween(self.IntroLogo, { Size = UDim2.fromOffset(92, 92) }, 0.7, "Quint.Out")
-            task.wait(0.14)
+            local Toon = self:Theme().Toon
+            Motor.Tween(self.IntroShade, { BackgroundTransparency = 0 }, 0.5, "Sine.InOut")
+            Motor.Tween(self.IntroLogo, { ImageTransparency = 0 }, 0.2, "Sine.Out")
+            Settle()
             if Stopped() then return end
-            Motor.Tween(self.IntroTitle, { TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 36) }, 0.5, "Quint.Out")
-            Motor.Tween(self.IntroRail, { BackgroundTransparency = 0.6, Size = UDim2.fromOffset(96, 2) }, 0.5, "Quint.Out")
-            Motor.Tween(self.IntroFill, { Size = UDim2.fromScale(1, 1) }, 0.9, "Quint.InOut")
-            Motor.Tween(self.IntroHint, { TextTransparency = 0.55 }, 0.5, "Sine.Out")
-            task.wait(0.95)
-            if Stopped() then return end
-            Motor.Tween(self.IntroLogo, { ImageTransparency = 1, Size = UDim2.fromOffset(98, 98) }, 0.22, "Sine.In")
-            Motor.Tween(self.IntroTitle, { TextTransparency = 1 }, 0.18, "Sine.In")
-            Motor.Tween(self.IntroHint, { TextTransparency = 1 }, 0.18, "Sine.In")
-            Motor.Tween(self.IntroShade, { BackgroundTransparency = 1 }, 0.4, "Sine.InOut")
-            for _, v in ipairs({ self.IntroRail, self.IntroFill }) do Motor.Tween(v, { BackgroundTransparency = 1 }, 0.18, "Sine.In") end
+            Motor.Tween(self.IntroLogo, { Size = UDim2.fromOffset(92, 92) }, 0.5, Toon and "Back.Out" or "Quint.Out")
             task.wait(0.16)
             if Stopped() then return end
+            self.IntroPulse.Transparency = 0.15
+            Motor.Tween(self.IntroPulse, { Transparency = 1 }, 0.7, "Quad.Out")
+            Motor.Tween(self.IntroRing, { Size = UDim2.fromOffset(190, 190) }, 0.7, "Quint.Out")
+            Motor.Tween(self.IntroTitle, { TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 38) }, 0.45, "Quint.Out")
+            Motor.Tween(self.IntroHint, { TextTransparency = 0.55 }, 0.45, "Sine.Out")
+            task.wait(0.78)
+            Settle()
+            if Stopped() then return end
+            Motor.Tween(self.IntroLogo, { ImageTransparency = 1, Size = UDim2.fromOffset(76, 76) }, 0.18, "Quad.In")
+            for _, v in ipairs({ self.IntroTitle, self.IntroHint }) do Motor.Tween(v, { TextTransparency = 1 }, 0.16, "Quad.In") end
+            Motor.Tween(self.IntroShade, { BackgroundTransparency = 1 }, 0.3, "Sine.InOut")
+            Motor.Tween(self.IntroBeam, { Size = Toon and UDim2.fromScale(0.06, 1) or UDim2.new(0, 2, 1, 0) }, 0.22, "Quint.In")
+            task.wait(0.22)
+            if Stopped() then return end
+            self.IntroBeam.BackgroundTransparency = 1
+            self:SetDoors(0)
         end
-        local Duration = Quick and 0.42 or 0.75
-        Motor.Tween(self.IntroWipe, { Offset = Vector2.new(1.1, 0) }, Duration, "Sine.InOut")
+        local Duration = Quick and 0.36 or 0.55
+        self:SetDoors(DoorOpen, Duration, Quick and "Quint.Out" or "Quint.InOut")
         task.wait(Duration)
-        if Token == self.IntroToken then
-            self:StopIntro()
-            if self.OnIntroFinished then self.OnIntroFinished() end
-        end
+        if Token ~= self.IntroToken then return end
+        self:StopIntro()
+        if self.OnIntroFinished then self.OnIntroFinished() end
     end)
 end
 
@@ -370,16 +470,16 @@ function WindowMT:Reveal(FromHidden: any)
     Motor.CancelAll(self.Curtain)
     self.Curtain.Visible = false
     self.Body.BackgroundTransparency = self.Save:Get("_opt_UITransparency", 0)
-    local Position = self.Body.Position
-    self.Body.Visible = true
     if self.Lite or self.Minimized or self.Minimizing then
-        Motor.CancelAll(self.Body)
-        self.Body.Position = Position
+        self.Body.Visible = true
         if self.OnIntroFinished then task.defer(self.OnIntroFinished) end
     else
         self:PlayIntro(FromHidden)
-        self.Body.Position = UDim2.new(Position.X.Scale, Position.X.Offset, Position.Y.Scale, Position.Y.Offset + 12)
-        Motor.Tween(self.Body, { Position = Position }, 0.35, "Quint.Out")
+        if not FromHidden then
+            local Position = self.Body.Position
+            self.Body.Position = UDim2.new(Position.X.Scale, Position.X.Offset, Position.Y.Scale, Position.Y.Offset + 12)
+            Motor.Tween(self.Body, { Position = Position }, 0.35, "Quint.Out")
+        end
     end
     if self.OnReveal then self:OnReveal(FromHidden) end
 end
@@ -415,9 +515,9 @@ local function NewPage(Owner: any, Name: string?)
     }, Owner.Container)
 end
 
-local function FitTab(Tab: any, Content: any, Label: TextLabel, HasIcon: any)
+local function FitTab(Tab: any, Content: any, Label: TextLabel, Icon: any)
     local Natural = math.ceil(Window:MeasureText(Label.Text, Label.TextSize, Label.Font))
-    local Width = TabPad * 2 + (HasIcon and TabIcon + TabGap or 0) + Natural
+    local Width = TabPad * 2 + (Icon and Icon.Size.X.Offset + TabGap or 0) + Natural
     Label.Size = UDim2.new(0, Natural, 1, 0)
     Content.Size = UDim2.fromOffset(Width, TabHeight)
     Tab.Size = UDim2.fromOffset(Width, TabHeight)
@@ -440,6 +540,7 @@ function WindowMT:AddTab(Title: any, Icon: any, Condition: any)
     })
     local Content = New("Frame", {
         Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromOffset(TabPad * 2, TabHeight),
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
         AutomaticSize = Enum.AutomaticSize.None, ZIndex = 5,
         Children = {
             New("UIListLayout", {
@@ -461,8 +562,19 @@ function WindowMT:AddTab(Title: any, Icon: any, Condition: any)
         Name = "TabTitle", Font = Enum.Font.GothamBold, TextSize = 15, Color = Palette.SubText,
         Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.None, LayoutOrder = 2, ZIndex = 5, Parent = Content,
     })
-    local function Refit() FitTab(Tab, Content, TabLabel, IconLabel ~= nil) end
+    local function Refit() FitTab(Tab, Content, TabLabel, IconLabel) end
     Refit()
+    if IconLabel then
+        IconLabel:GetPropertyChangedSignal("Size"):Connect(Refit)
+        IconLabel:SetAttribute("Art", Title)
+        IconLabel:GetPropertyChangedSignal("Image"):Connect(function()
+            if not IconLabel:GetAttribute("Rest") or IconLabel.Image == Kit.TabArt.Sheet then return end
+            IconLabel:SetAttribute("Rest", IconLabel.Image)
+            IconLabel.Image = Kit.TabArt.Sheet
+        end)
+        Kit.Toon:Mark(self, IconLabel, "TabIcon")
+    end
+    Kit.Toon:Mark(self, Tab, "Tab")
     for _, v in ipairs({ "Text", "Font", "TextSize" }) do
         TabLabel:GetPropertyChangedSignal(v):Connect(Refit)
     end
@@ -473,6 +585,7 @@ function WindowMT:AddTab(Title: any, Icon: any, Condition: any)
     TabObj.Title = Title
     TabObj.Button = Tab
     TabObj.Rail = Rail
+    TabObj.Pop = New("UIScale", { Name = "Pop", Scale = 1 }, Content)
     TabObj.Shown = "idle"
     TabObj.ScrollFrame = Page
     TabObj.Icon = IconLabel
@@ -483,14 +596,11 @@ function WindowMT:AddTab(Title: any, Icon: any, Condition: any)
     self.PageOwner[Page] = TabObj
     local function PaintTabHover(Hovered: any)
         if TabObj.Shown == "active" then return end
-        local CurrentTheme = self:Theme()
-        Motor.Tween(Tab, {
-            BackgroundColor3 = Hovered and CurrentTheme.AccentSoft or CurrentTheme.Card,
-            BackgroundTransparency = Hovered and 0.82 or 1,
-        }, 0.14, "Quad.Out")
+        Motor.Tween(Tab, self:TabGoal(Hovered and "hover" or "idle"), 0.14, "Quad.Out")
     end
     Tab.MouseEnter:Connect(function() PaintTabHover(true) end)
     Tab.MouseLeave:Connect(function() PaintTabHover(false) end)
+    self:PaintTab(TabObj, false, true)
     if self.FirstTab then
         self.FirstTab = false
         self:ActivateScroll(Page, Tab, nil, true)
@@ -619,8 +729,10 @@ function WindowMT:DestroyWithSticker()
     }, 0.22, "Back.Out")
     Motor.Tween(StickerScale, { Scale = 1 }, 0.22, "Back.Out")
     Motor.Tween(CryFace, { TextTransparency = 0 }, 0.12, "Sine.Out")
-    task.delay(0.58, function()
-        if self.ScreenGui and self.ScreenGui.Parent then self:Destroy() end
+    task.delay(0.45, function()
+        if not self.ScreenGui.Parent then return end
+        if self.Lite or self.Minimized or self.Minimizing or not self.UIVisible then return self:Destroy() end
+        self:SealIntro(function() if self.ScreenGui.Parent then self:Destroy() end end)
     end)
 end
 
@@ -753,8 +865,8 @@ function SectionMT:AddMenu(Title: any, Condition: any)
         BorderSizePixel = 0, Position = UDim2.new(0, 38, 1, -1), Size = UDim2.new(1, -42, 0, 1), ZIndex = 4,
         Children = { New("UIGradient", { Name = "Fade", Transparency = NumberSequence.new(0, 1) }) },
     }, HeaderRow)
-    table.insert(Owner.ThemeHooks, function()
-        if not Section.Parent then return end
+    local function PaintSection()
+        if not Section.Parent or Kit.Toon:Later(Section, PaintSection) then return end
         local Current = Owner:Theme()
         Section.BackgroundColor3 = Current.Well
         SectionStroke.Color = Current.Line
@@ -764,7 +876,8 @@ function SectionMT:AddMenu(Title: any, Condition: any)
         SectionTitle.TextColor3 = Current.Text
         if DescriptionLabel then DescriptionLabel.TextColor3 = Current.SubText end
         Underline.BackgroundColor3 = Current.AccentLight
-    end)
+    end
+    table.insert(Owner.ThemeHooks, PaintSection)
     local MenuObj = setmetatable({}, MenuMT)
     MenuObj.Section = self
     MenuObj.Window = Owner
@@ -806,15 +919,19 @@ function MenuMT:CreateSubMenu(Title: any, State: any)
         LayoutOrder = #State.Pages + 1, ZIndex = 6,
         Children = { Corner(5), Helpers.Padding(8, 0, 8, 0) },
     }, State.Scroll)
+    Kit.Toon:Mark(self.Window, Button, "Tab")
+    if self.Window:Theme().Toon then Motor.Set(Button, self.Window:SubGoal("idle")) end
     local Entry = { Page = Page, Button = Button, Title = Title, Scale = PageScale }
     table.insert(State.Pages, Entry)
     State.LayoutTabs()
     Button.Activated:Connect(function() State.Select(Entry, true) end)
     Button.MouseEnter:Connect(function()
-        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 0.72 }, 0.14, "Quad.Out") end
+        if State.Active == Entry then return end
+        Motor.Tween(Button, self.Window:Theme().Toon and self.Window:SubGoal("hover") or { BackgroundTransparency = 0.72 }, 0.14, "Quad.Out")
     end)
     Button.MouseLeave:Connect(function()
-        if State.Active ~= Entry then Motor.Tween(Button, { BackgroundTransparency = 1 }, 0.14, "Quad.Out") end
+        if State.Active == Entry then return end
+        Motor.Tween(Button, self.Window:Theme().Toon and self.Window:SubGoal("idle") or { BackgroundTransparency = 1 }, 0.14, "Quad.Out")
     end)
     if IsFirst then
         for _, v in ipairs(self.Frame:GetChildren()) do
@@ -839,6 +956,15 @@ function MenuMT:CreateSubMenu(Title: any, State: any)
     return SubMenu
 end
 
+function WindowMT:SubGoal(State: string)
+    local Palette = self:Theme()
+    local Active = State == "active"
+    return {
+        BackgroundColor3 = Active and Palette.AccentLight or State == "hover" and Palette.Track or Palette.Card,
+        BackgroundTransparency = 0, TextColor3 = Active and Palette.Line or Palette.SubText,
+    }
+end
+
 function MenuMT:addSubMenu(Title: any, Condition: any)
     if type(Title) == "table" then
         local Config = Title
@@ -858,6 +984,8 @@ function MenuMT:addSubMenu(Title: any, Condition: any)
             BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 0, ZIndex = 4,
             Children = { Corner(6), State.BarStroke },
         }, self.Frame)
+        Kit.Toon:Mark(Owner, State.BarStroke, "Edge")
+        Kit.Toon:Mark(Owner, State.Bar, "Groove")
         State.Scroll = New("ScrollingFrame", {
             Name = "MenuSubMenuScroll", BackgroundTransparency = 1, BorderSizePixel = 0, Active = true,
             Size = UDim2.new(1, 0, 1, 0), ScrollBarThickness = 0, ScrollBarImageTransparency = 1,
@@ -914,20 +1042,12 @@ function MenuMT:addSubMenu(Title: any, Condition: any)
                 else
                     v.Scale.Scale = 1
                 end
-                local BackgroundTransparency = IsActive and 0.08 or 1
-                local BackgroundColor = IsActive and CurrentTheme.AccentSoft or CurrentTheme.Card
-                local TextColor = IsActive and CurrentTheme.Text or CurrentTheme.SubText
-                if Animate then
-                    Motor.Tween(v.Button, {
-                        BackgroundColor3 = BackgroundColor, BackgroundTransparency = BackgroundTransparency,
-                        TextColor3 = TextColor,
-                    }, 0.18, "Quad.Out")
-                else
-                    Motor.Set(v.Button, {
-                        BackgroundColor3 = BackgroundColor, BackgroundTransparency = BackgroundTransparency,
-                        TextColor3 = TextColor,
-                    })
-                end
+                local Goal = CurrentTheme.Toon and Owner:SubGoal(IsActive and "active" or "idle") or {
+                    BackgroundColor3 = IsActive and CurrentTheme.AccentSoft or CurrentTheme.Card,
+                    BackgroundTransparency = IsActive and 0.08 or 1,
+                    TextColor3 = IsActive and CurrentTheme.Text or CurrentTheme.SubText,
+                }
+                if Animate then Motor.Tween(v.Button, Goal, 0.18, "Quad.Out") else Motor.Set(v.Button, Goal) end
             end
             State.Reveal(Active, Animate)
         end
@@ -935,13 +1055,14 @@ function MenuMT:addSubMenu(Title: any, Condition: any)
             State.LayoutTabs()
             if State.Active then State.Reveal(State.Active, false) end
         end)
-        table.insert(Owner.ThemeHooks, function()
-            if not self.Frame.Parent then return end
+        local function PaintBar()
+            if not self.Frame.Parent or Kit.Toon:Later(self.Frame, PaintBar) then return end
             local CurrentTheme = Owner:Theme()
             State.Select(State.Active, false)
             State.Bar.BackgroundColor3 = CurrentTheme.Well
             State.BarStroke.Color = CurrentTheme.Line
-        end)
+        end
+        table.insert(Owner.ThemeHooks, PaintBar)
     end
     local SubMenu = self:CreateSubMenu(Title, State)
     return SubMenu

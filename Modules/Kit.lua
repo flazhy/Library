@@ -10,30 +10,60 @@ local White = Color3.new(1, 1, 1)
 local Kit = {}
 
 Kit.Icons = {
-    home = "rbxassetid://10723407389", crown = "rbxassetid://10709818626", rocket = "rbxassetid://10734934585",
+    home = "rbxassetid://108033650541430", crown = "rbxassetid://10709818626", rocket = "rbxassetid://10734934585",
     wifi = "rbxassetid://10747382504", globe = "rbxassetid://10723404337", cpu = "rbxassetid://10709813383",
     clock = "rbxassetid://10709805144", play = "rbxassetid://10734923549", shield = "rbxassetid://10734951367",
     star = "rbxassetid://10734966248", trash = "rbxassetid://10747362241", search = "rbxassetid://10734943674",
     settings = "rbxassetid://10734950309", user = "rbxassetid://10747373176", link = "rbxassetid://10723426722",
-    copy = "rbxassetid://10709812159", right = "rbxassetid://10709791437", down = "rbxassetid://10709790948",
+    copy = "rbxassetid://99437323790076", right = "rbxassetid://10709791437", down = "rbxassetid://10709790948",
     close = "rbxassetid://10747384394", minus = "rbxassetid://10734896206", maximize = "rbxassetid://10734886735",
     palette = "rbxassetid://10734910430", layers = "rbxassetid://10723424505", activity = "rbxassetid://10709752035",
     check = "rbxassetid://10709790644", arrow = "rbxassetid://10709768347", chat = "rbxassetid://10734888000",
-    music = "rbxassetid://10734900215", users = "rbxassetid://10747373426", gauge = "rbxassetid://10723395708",
+    music = "rbxassetid://10734900215", users = "rbxassetid://88339773554922", gauge = "rbxassetid://10723395708",
     server = "rbxassetid://10734949856", power = "rbxassetid://10734930466", sliders = "rbxassetid://10734963191",
     info = "rbxassetid://10723415903", save = "rbxassetid://10734941499", key = "rbxassetid://10723416652",
     lock = "rbxassetid://10723434711", pin = "rbxassetid://10734922324", dashboard = "rbxassetid://10723424646",
     verified = "rbxassetid://10747374131", pointer = "rbxassetid://10734898355",
-    bell = "rbxassetid://10709775704", alert = "rbxassetid://10709753149", checkCircle = "rbxassetid://10709790387",
+    bell = "rbxassetid://98177644722685", alert = "rbxassetid://10709753149", checkCircle = "rbxassetid://10709790387",
     xCircle = "rbxassetid://10747383819", list = "rbxassetid://10723433811", chevrons = "rbxassetid://10709797508",
     eye = "rbxassetid://10723346959", eyeOff = "rbxassetid://10723346871", expand = "rbxassetid://10723346553",
     grip = "rbxassetid://10723405236", pick = "rbxassetid://103754352734392",
     picks = "rbxassetid://86276995307228", tick = "rbxassetid://133207535912749",
 }
 
+Kit.Notices = {
+    bell = { "rbxassetid://98177644722685", "rbxassetid://99045037386234" },
+    success = { "rbxassetid://94557291478145", "rbxassetid://136650924096355" },
+    warning = { "rbxassetid://113527593310594", "rbxassetid://118656875240123" },
+    error = { "rbxassetid://76175128931617", "rbxassetid://118847725592792" },
+    info = { "rbxassetid://87583651329979", "rbxassetid://128419198533883" },
+}
+
+Kit.TabArt = {
+    Sheet = "rbxassetid://118126529896358", Cell = 256, Size = 24,
+    Home = { 0, 0 }, Farm = { 1, 0 }, ["Sub Farm"] = { 2, 0 }, ["Sea Event"] = { 3, 0 },
+    Player = { 0, 1 }, ["Dragon Update"] = { 1, 1 }, Dungeon = { 2, 1 }, Trials = { 3, 1 },
+    Travel = { 0, 2 }, ["Tiktok Shop"] = { 1, 2 }, Misc = { 2, 2 }, Webhook = { 3, 2 },
+}
+
 Kit.Brands = {
-    discord = { Icon = "rbxassetid://129297846250682" },
-    tiktok = { Icon = "http://www.roblox.com/asset/?id=14620084334" },
+    discord = { Icon = "rbxassetid://140689167331574" },
+    tiktok = { Icon = "rbxassetid://110434638061679" },
+}
+
+Kit.Credits = {
+    Note = "Developed by Quantum Development",
+    Team = {
+        { Name = "Vin", Role = "ServerOwner", Icon = "rbxassetid://138488359966896" },
+        { Name = "Flazhy", Role = "MainDeveloper", Icon = "rbxassetid://75193397254957" },
+        { Name = "Kiel", Role = "WebDesigner", Icon = "rbxassetid://105180513682839" },
+        { Name = "CudalPH", Role = "Tester", Icon = "rbxassetid://125042083092223" },
+        { Name = "Pierce", Role = "Support", Icon = "rbxassetid://92050584042271" },
+    },
+    Links = {
+        { Name = "Discord", Text = "Join Server", Url = "https://discord.gg/sdRy7663aA", Icon = Kit.Brands.discord.Icon },
+        { Name = "TikTok", Text = "@trustmenotcondom", Url = "https://www.tiktok.com/@trustmenotcondom?_t=ZS-8syewdU3Bxq&_r=1", Icon = Kit.Brands.tiktok.Icon },
+    },
 }
 
 Kit.Badges = {
@@ -48,11 +78,6 @@ Kit.Badges = {
     Premium = { Text = "Premium", Icon = "rbxassetid://138711918577760", Role = "AccentLight" },
 }
 
-function Kit.Brand(Name: any)
-    if type(Name) ~= "string" then return nil end
-    return Kit.Brands[string.lower(Name)]
-end
-
 Kit.Logo = "rbxassetid://87383580130479"
 Kit.Motion = { Fast = 0.12, Base = 0.2, Slow = 0.32, Ease = "Quint.Out", Pop = "Back.Out", Soft = "Sine.Out" }
 
@@ -61,9 +86,210 @@ function Kit.Tone(Object: Instance, From: any, Goal: any, Rotation: number?)
     return New("UIGradient", { Name = "Tone", Color = ColorSequence.new(From, Goal), Rotation = Rotation or 90 }, Object)
 end
 
-local RippleImage = "rbxassetid://266543268"
-local RippleColor = Color3.fromRGB(240, 230, 255)
-local RippleTime = 0.38
+local Dress = {}
+Kit.Toon = { Pending = {} }
+
+local Molds = { Ink = Stroke(White, 0, 2), Card = Stroke(White, 0, 2), Outline = Stroke(White, 0, 3), Lip = {} }
+Molds.Ink.Name, Molds.Card.Name, Molds.Outline.Name = "Ink", "Ink", "Ink"
+Molds.Card.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+
+function Kit.Toon:Mark(Window: any, Object: Instance, Kind: string)
+    Object:SetAttribute("Toon", Kind)
+    local Palette = Window:Theme()
+    if Palette.Toon then Dress[Kind](Object, true, Palette) end
+    return Object
+end
+
+function Kit.Toon:Dress(Object: Instance)
+    local Kind = Object:GetAttribute("Toon")
+    if Kind then Dress[Kind](Object, self.Palette.Toon == true, self.Palette) end
+end
+
+function Kit.Toon:Finish(Page: Instance)
+    local Work = self.Pending[Page]
+    if not Work then return end
+    self.Pending[Page] = nil
+    local List = Work.List or Page:GetDescendants()
+    for i = Work.At, #List do
+        for _, v in ipairs(Work.Visits) do v(List[i]) end
+    end
+    for k in pairs(Work.After) do task.spawn(k) end
+end
+
+function Kit.Toon:Later(Object: Instance, Paint: () -> ()): boolean
+    for k, v in pairs(self.Pending) do
+        if Object:IsDescendantOf(k) then
+            v.After[Paint] = true
+            return true
+        end
+    end
+    return false
+end
+
+function Kit.Toon:Drain()
+    self.Busy = true
+    task.wait()
+    local Start = os.clock()
+    while next(self.Pending) do
+        for k in pairs(self.Pending) do
+            if k.Visible then self:Finish(k) end
+        end
+        local Page, Work = next(self.Pending)
+        if not Page then break end
+        Work.List = Work.List or Page:GetDescendants()
+        while self.Pending[Page] == Work and Work.At <= #Work.List do
+            local Object = Work.List[Work.At]
+            Work.At += 1
+            for _, v in ipairs(Work.Visits) do v(Object) end
+            if os.clock() - Start > 0.002 then
+                task.wait()
+                Start = os.clock()
+            end
+        end
+        if self.Pending[Page] == Work then self:Finish(Page) end
+    end
+    self.Busy = false
+end
+
+function Kit.Toon:Sweep(Window: any, Visits: { (Instance) -> () })
+    local function Visit(Object: Instance)
+        for _, v in ipairs(Visits) do v(Object) end
+    end
+    local function Dive(Node: Instance)
+        for _, v in ipairs(Node:GetChildren()) do
+            if (Window.PageOwner[v] or Node == Window.Body and v:IsA("GuiObject")) and not v.Visible then
+                Visit(v)
+                if self.Pending[v] and self.Pending[v].List then self:Finish(v) end
+                local Work = self.Pending[v] or { At = 1, Visits = {}, After = {} }
+                self.Pending[v] = Work
+                table.move(Visits, 1, #Visits, #Work.Visits + 1, Work.Visits)
+            else
+                Visit(v)
+                if v == Window.Container or v:IsAncestorOf(Window.Container) then
+                    Dive(v)
+                else
+                    for _, n in ipairs(v:GetDescendants()) do Visit(n) end
+                end
+            end
+        end
+    end
+    Dive(Window.ScreenGui)
+    if not self.Busy and next(self.Pending) then task.spawn(self.Drain, self) end
+end
+
+function Dress.Ink(Object: Instance, Enabled: boolean, Palette: any, Mold: string?)
+    local Ink = Object:FindFirstChild("Ink")
+    if Enabled and not Ink and not Object:FindFirstChildOfClass("UIStroke") then
+        Ink = Molds[Mold or "Ink"]:Clone()
+        Ink.Color, Ink.Parent = Palette.Line, Object
+    elseif Ink and not Enabled then
+        Ink:Destroy()
+    end
+end
+
+function Dress.Outline(Object: Instance, Enabled: boolean, Palette: any) Dress.Ink(Object, Enabled, Palette, "Outline") end
+
+function Dress.Edge(Object: Instance, Enabled: boolean)
+    local Fade, Width = Object:GetAttribute("Fade"), Object:GetAttribute("Width")
+    if Enabled and not Fade then
+        Object:SetAttribute("Fade", Object.Transparency)
+        Object:SetAttribute("Width", Object.Thickness)
+        Object.Transparency, Object.Thickness = 0, 2
+    elseif Fade and not Enabled then
+        Object.Transparency, Object.Thickness = Fade, Width
+        Object:SetAttribute("Fade", nil)
+    end
+end
+
+function Dress.Round(Object: Instance, Enabled: boolean, Extra: number)
+    local Edge = Object:FindFirstChildOfClass("UICorner")
+    local Rest = Edge and Edge:GetAttribute("Rest")
+    if not Edge or Edge.CornerRadius.Scale > 0 and not Rest then return end
+    if Enabled and not Rest then
+        Edge:SetAttribute("Rest", Edge.CornerRadius)
+        Edge.CornerRadius = UDim.new(0, Edge.CornerRadius.Offset + Extra)
+    elseif Rest and not Enabled then
+        Edge.CornerRadius = Rest
+        Edge:SetAttribute("Rest", nil)
+    end
+end
+
+function Dress.Lip(Object: Instance, Enabled: boolean)
+    local Lip = Object:FindFirstChild("Lip")
+    if Lip and not Enabled then Lip:Destroy() end
+    if Lip or not Enabled or Object:FindFirstChildOfClass("UIGradient") then return end
+    local Height = Object.AutomaticSize == Enum.AutomaticSize.None and Object.Size.Y.Offset or 0
+    Height = math.max(Height > 0 and Height or 66, 20)
+    if not Molds.Lip[Height] then
+        local Split, Shade = 1 - 4 / Height, Color3.fromRGB(150, 140, 176)
+        Molds.Lip[Height] = New("UIGradient", { Name = "Lip", Rotation = 90, Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, White), ColorSequenceKeypoint.new(Split, White),
+            ColorSequenceKeypoint.new(Split + 0.002, Shade), ColorSequenceKeypoint.new(1, Shade),
+        }) })
+    end
+    Molds.Lip[Height]:Clone().Parent = Object
+end
+
+function Dress.Card(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Ink(Object, Enabled, Palette, "Card")
+    Dress.Round(Object, Enabled, 4)
+    Dress.Lip(Object, Enabled)
+end
+
+function Dress.Tab(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Ink(Object, Enabled, Palette)
+    Dress.Round(Object, Enabled, 5)
+    Dress.Lip(Object, Enabled)
+end
+
+function Dress.Groove(Object: Instance, Enabled: boolean)
+    Dress.Round(Object, Enabled, 8)
+    Object.BackgroundTransparency = Enabled and 0 or 0.28
+end
+
+function Dress.TabGlow(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Round(Object, Enabled, 5)
+    Object.Bar.Visible = not Enabled
+    Object.Tone.Color = Enabled and ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Palette.AccentSoft), ColorSequenceKeypoint.new(0.88, Palette.AccentSoft),
+        ColorSequenceKeypoint.new(0.882, Palette.AccentDeep), ColorSequenceKeypoint.new(1, Palette.AccentDeep),
+    }) or ColorSequence.new(Palette.AccentSoft, Palette.AccentDeep)
+end
+
+function Dress.Bell(Object: Instance, Enabled: boolean)
+    Object.Image = Kit.Notices.bell[Enabled and 2 or 1]
+    Object.Size = UDim2.fromOffset(Enabled and 24 or 16, Enabled and 24 or 16)
+end
+
+function Dress.TabIcon(Object: Instance, Enabled: boolean)
+    local Art, Rest = Kit.TabArt[Object:GetAttribute("Art")], Object:GetAttribute("Rest")
+    if not Art or Enabled == (Rest ~= nil) then return end
+    local Cell = Kit.TabArt.Cell
+    Object:SetAttribute("Rest", Enabled and Object.Image or nil)
+    Object.Image = Enabled and Kit.TabArt.Sheet or Rest
+    Object.ImageRectOffset = Enabled and Vector2.new(Art[1] * Cell, Art[2] * Cell) or Vector2.zero
+    Object.ImageRectSize = Enabled and Vector2.new(Cell, Cell) or Vector2.zero
+    Object.Size = UDim2.fromOffset(Enabled and Kit.TabArt.Size or 16, Enabled and Kit.TabArt.Size or 16)
+end
+
+function Dress.Shell(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Outline(Object, Enabled, Palette)
+    Dress.Round(Object, Enabled, 8)
+end
+
+function Dress.Close(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Ink(Object, Enabled, Palette)
+    Dress.Round(Object, Enabled, 20)
+    Object.BackgroundColor3 = Enabled and Palette.Bad or Palette.Tile
+    Object.Icon.ImageColor3 = Enabled and White or Palette.SubText
+end
+
+function Dress.Switch(Object: Instance, Enabled: boolean, Palette: any)
+    Dress.Edge(Object.Edge, Enabled)
+    Dress.Ink(Object.Knob, Enabled, Palette)
+    Object.Edge.Color = not Enabled and Object.BackgroundColor3 == Palette.Accent and Palette.AccentLight or Palette.Line
+end
+
 local RippleHosts = setmetatable({}, { __mode = "k" })
 local RippleZ = setmetatable({}, { __mode = "k" })
 
@@ -115,8 +341,8 @@ local function Splash(Button: GuiButton?, X: any, Y: any)
             OriginX, OriginY = RelativeX, RelativeY
         end
     end
-    local Host = New("Frame", {
-        Name = "ClickRipple", BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true,
+    local Host = New("CanvasGroup", {
+        Name = "ClickRipple", BackgroundTransparency = 1, BorderSizePixel = 0,
         Active = false, ZIndex = TopZ(Target) + 1,
         Position = UDim2.fromOffset((Point.X - From.X) / Scale, (Point.Y - From.Y) / Scale),
         Size = UDim2.fromOffset(Width, Height),
@@ -130,13 +356,16 @@ local function Splash(Button: GuiButton?, X: any, Y: any)
     local ReachX = math.max(OriginX, Width - OriginX)
     local ReachY = math.max(OriginY, Height - OriginY)
     local Reach = math.sqrt(ReachX * ReachX + ReachY * ReachY)
-    local Diameter = math.max(Reach * 2, Height * 1.4)
-    local Circle = New("ImageLabel", {
-        Name = "Circle", BackgroundTransparency = 1, Image = RippleImage, ImageColor3 = RippleColor,
-        ImageTransparency = 0.68, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6),
-        Position = UDim2.fromOffset(OriginX, OriginY), ZIndex = TopZ(Target) + 2, Active = false,
+    local Palette = Library.Translate:CurrentTheme()
+    local Color = Theme.Mix(Palette.AccentLight, White, 0.4)
+    local Circle = New("Frame", {
+        Name = "Circle", BackgroundColor3 = Color, BackgroundTransparency = Palette.Toon and 0.62 or 0.8, BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(Reach * 0.5, Reach * 0.5),
+        Position = UDim2.fromOffset(OriginX, OriginY), Active = false,
+        Children = { Corner(0, 1), Palette.Toon and Stroke(Color, 0.15, 3) or nil },
     }, Host)
-    Motor.Tween(Circle, { Size = UDim2.fromOffset(Diameter, Diameter), ImageTransparency = 1 }, RippleTime, "Cubic.Out", function()
+    Motor.Tween(Circle, { Size = UDim2.fromOffset(Reach * 2 + 8, Reach * 2 + 8) }, 0.42, "Quint.Out")
+    Motor.Tween(Host, { GroupTransparency = 1 }, 0.42, "Quad.In", function()
         if Host.Parent then Host:Destroy() end
         if RippleHosts[Button] == Host then RippleHosts[Button] = nil end
     end)
@@ -204,6 +433,7 @@ function Kit.Card(Window: any, Parent: Instance, Options: { [string]: any }?)
     local Frame = New(Options.Button and "TextButton" or "Frame", Props, Parent)
     local Card = { Frame = Frame, Window = Window, Role = Role, Line = Line }
     if Options.Tone then Card.Tone = Kit.Tone(Frame, Palette[Options.Tone[1]], Palette[Options.Tone[2]], Options.Tone[3]) end
+    if (Options.Transparency or 0) == 0 then Kit.Toon:Mark(Window, Frame, "Card") end
     return Frame, Card
 end
 
@@ -339,11 +569,11 @@ end
 function Kit.ChipBox(Window: any, Parent: Instance, Options: { [string]: any }?)
     Options = Options or {}
     local Palette = Window:Theme()
-    return New("Frame", {
+    return Kit.Toon:Mark(Window, New("Frame", {
         Name = Options.Name or "Chip", BackgroundColor3 = Palette[Options.Role or "Well"], BackgroundTransparency = Options.Transparency or 0,
         BorderSizePixel = 0, AnchorPoint = Options.Anchor, Position = Options.Position, Size = Options.Size or UDim2.fromOffset(80, 28),
         ZIndex = Options.ZIndex or 3, Children = { Corner(Options.Radius or Radius.Chip) },
-    }, Parent)
+    }, Parent), "Ink")
 end
 
 function Kit.Icon(Parent: Instance, Id: any, Size: any, Color: Color3?, Options: { [string]: any }?)
@@ -362,13 +592,14 @@ function Kit.IconTile(Window: any, Parent: Instance, Id: any, Size: any, Options
     local Palette = Window:Theme()
     local Natural = Options.Natural == true
     local Tile = New("Frame", {
-        Name = "IconTile", BackgroundColor3 = Options.Fill or Palette[Natural and "Line" or "Tile"], BorderSizePixel = 0,
+        Name = "IconTile", BackgroundColor3 = Options.Fill or Palette.Tile, BackgroundTransparency = Natural and 1 or 0, BorderSizePixel = 0,
         Size = UDim2.fromOffset(Size, Size), AnchorPoint = Options.Anchor, Position = Options.Position,
         Children = { Corner(Options.Radius or Radius.Tile) },
     }, Parent)
+    if not Natural then Kit.Toon:Mark(Window, Tile, "Ink") end
     local Look = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
     if Natural then Look.ScaleType = Enum.ScaleType.Fit end
-    local Icon = Kit.Icon(Tile, Id, math.floor(Size * (Options.Ratio or (Natural and 0.62 or 0.5))),
+    local Icon = Kit.Icon(Tile, Id, math.floor(Size * (Options.Ratio or (Natural and 1 or 0.5))),
         Natural and White or (Options.Color or Palette.AccentLight), Look)
     return Tile, Icon
 end
@@ -417,6 +648,7 @@ function Kit.Input(Window: any, Parent: Instance, Options: { [string]: any }?)
         TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = Options.Text or "",
         ClearTextOnFocus = false, ZIndex = Depth + 1,
     }, Pill)
+    Kit.Toon:Mark(Window, Rim, "Edge")
     Box.Focused:Connect(function()
         Motor.Tween(Rim, { Color = Window:Theme().Accent }, 0.18, "Quad.Out")
     end)
@@ -450,6 +682,7 @@ function Kit.Switch(Window: any, Parent: Instance, State: any, Options: { [strin
         Size = UDim2.fromOffset(Key, Key), BackgroundColor3 = State and White or Palette.Mute, BorderSizePixel = 0,
         Children = { Corner(0, 1) },
     }, Track)
+    Kit.Toon:Mark(Window, Track, "Switch")
     local Api = { Track = Track, Knob = Knob, Edge = Edge, State = State == true }
     function Api.Press(Down: boolean?)
         Api.Held = Down == true
@@ -466,7 +699,7 @@ function Kit.Switch(Window: any, Parent: Instance, State: any, Options: { [strin
         Api.State = Enabled == true
         Api.Held = false
         local Fill = Api.State and Colors.Accent or Colors.Well
-        local Rim = Api.State and Colors.AccentLight or Colors.Line
+        local Rim = Api.State and not Colors.Toon and Colors.AccentLight or Colors.Line
         local Face = Api.State and White or Colors.Mute
         if Animate == false then
             Motor.Set(Knob, { Position = Rest(Api.State), Size = UDim2.fromOffset(Key, Key), BackgroundColor3 = Face })
@@ -620,6 +853,9 @@ function Kit:BuildSlider(Window: any, Parent: Instance, Options: { [string]: any
         Name = "Dot", BackgroundColor3 = Palette.AccentLight, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(7, 7), ZIndex = 7, Children = { Corner(0, 1) },
     }, Face)
+    Kit.Toon:Mark(Window, ValueBox:FindFirstChildOfClass("UIStroke"), "Edge")
+    Kit.Toon:Mark(Window, Rim, "Edge")
+    Kit.Toon:Mark(Window, Thumb, "Ink")
     local Hit = New("TextButton", {
         Name = "HitArea", BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
         Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 42), ZIndex = 6,
@@ -735,6 +971,7 @@ function Kit.ActionButton(Window: any, Parent: Instance, Text: string, Options: 
         Size = UDim2.fromOffset(Options.Width or 0, Options.Height or 30), AutomaticSize = Options.Width and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
         ZIndex = Options.ZIndex or 5, Children = { Corner(Options.Radius or 10), Edge, New("UIPadding", { PaddingLeft = UDim.new(0, Pad), PaddingRight = UDim.new(0, Pad) }) },
     }, Parent)
+    Kit.Toon:Mark(Window, Edge, "Edge")
     if Window.TRegister then Window.TRegister(Button, Text) end
     return Button, Edge
 end

@@ -48,28 +48,6 @@ end
 local PinHint = "Hover or tap a control and press its pin, or right-click it, to pin it here."
 local Bullets = "••••••••"
 
-local DefaultLinks = {
-    { Name = "Discord", Text = "Join Server", Url = "https://discord.gg/sdRy7663aA", Icon = "discord" },
-    { Name = "TikTok", Text = "@trustmenotcondom", Url = "https://www.tiktok.com/@trustmenotcondom?_t=ZS-8syewdU3Bxq&_r=1", Icon = "tiktok" },
-}
-
-local function LinkIcon(Link: any)
-    local Ref = Link.Icon
-    if Ref == nil then
-        local Brand = Kit.Brand(Link.Name)
-        if Brand then return Brand.Icon, true end
-        return Kit.Icons.link, false
-    end
-    if type(Ref) == "string" then
-        local Brand = Kit.Brand(Ref)
-        if Brand then return Brand.Icon, true end
-        if Kit.Icons[Ref] then return Kit.Icons[Ref], Link.Tint == false end
-    end
-    if type(Ref) == "number" or (type(Ref) == "string" and Ref:match("^%d+$")) then Ref = "rbxassetid://" .. Ref end
-    if typeof(Link.Tint) == "Color3" then return Ref, false, Link.Tint end
-    return Ref, Link.Tint ~= true
-end
-
 function Home:SetupCards(Window: any, Page: any)
     local function Make(Name: string, Options: { [string]: any }?)
         Options = Options or {}
@@ -257,33 +235,16 @@ function Home:BuildPlayerActions(Window: any, Config: any, Palette: any, Info: a
     return PlaytimeVal, SessionVal, RefreshIdentity
 end
 
-function Home:BuildCreditsCard(Window: any, Config: any, Palette: any, LeftWidth: any, Header: any, Credits: any)
+function Home:BuildCreditsCard(Window: any, LeftWidth: any, Header: any, Credits: any)
     Header(Credits, Kit.Icons.users, "Credits")
-    local Developer = (type(Config.Credits) == "table" and type(Config.Credits.Note) == "string")
-        and Config.Credits.Note or "Developed by Quantum Development"
-    local Links = Config.Links
-    if Links == nil then
-        Links = DefaultLinks
-    elseif type(Links) ~= "table" or #Links == 0 then
-        Links = {}
-        for k, v in ipairs(Config.Credits or {}) do
-            if k > 2 then break end
-            Links[#Links + 1] = { Name = v.Name, Text = v.Role, Url = v.Url, Icon = k == 1 and "chat" or "music" }
-        end
-        if #Links == 0 then Links[1] = { Name = Window.Title, Text = Window.Subtitle, Icon = "crown" } end
-    end
     local ThemedLabels = {}
-    local MaxLinks = 3
-    for i = 1, math.min(#Links, MaxLinks) do
-        local Link = Links[i]
+    for i, Link in ipairs(Kit.Credits.Links) do
         local Tile = Kit.Card(Window, Credits, {
             Button = true, Name = "LinkTile", Role = "Tile", Radius = Radius.Tile,
             Position = UDim2.fromOffset(12, 46 + (i - 1) * 62), Size = UDim2.fromOffset(LeftWidth - 24, 54),
         })
-        local Icon, Natural, Tint = LinkIcon(Link)
-        Kit.IconTile(Window, Tile, Icon, 36, {
-            Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Radius = Radius.Chip, Natural = Natural, Color = Tint,
-            Fill = not Natural and Palette.Well or nil,
+        Kit.IconTile(Window, Tile, Link.Icon, 36, {
+            Anchor = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Radius = Radius.Chip, Natural = true,
         })
         Kit.Plain(Window, Link.Name or "Link", "Head", {
             Position = UDim2.fromOffset(56, 9), Size = UDim2.new(1, -66, 0, 18), Truncate = true, ZIndex = 3, Parent = Tile,
@@ -293,7 +254,7 @@ function Home:BuildCreditsCard(Window: any, Config: any, Palette: any, LeftWidth
         })
         SubLine.TextColor3 = Window:Theme().SubText
         ThemedLabels[#ThemedLabels + 1] = { Label = SubLine, Color = "SubText" }
-        local CopyGlyph = Kit.Icon(Tile, Kit.Icons.copy, 14, Window:Theme().Mute, {
+        local CopyGlyph = Kit.Icon(Tile, Kit.Icons.copy, 16, Window:Theme().Mute, {
             Name = "CopyGlyph", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
             ZIndex = 4,
         })
@@ -320,7 +281,7 @@ function Home:BuildCreditsCard(Window: any, Config: any, Palette: any, LeftWidth
             }, { Time = 2 })
         end)
     end
-    local Footer = Kit.Text(Window, tostring(Developer), "Cap", {
+    local Footer = Kit.Text(Window, Kit.Credits.Note, "Cap", {
         Position = UDim2.fromOffset(12, 184), Size = UDim2.new(1, -24, 0, 16),
         Align = Enum.TextXAlignment.Left, Truncate = true, ZIndex = 3, Parent = Credits,
         TextSize = 11,
@@ -988,7 +949,7 @@ function Home.Build(Window: any)
     local SavedShow = Window.Save:Get("_opt_ShowName", nil)
     if type(SavedShow) == "boolean" then NameHidden = not SavedShow end
     local SetNameHidden
-    local Make, Targets, Place, Header = Home:SetupCards(Window, Page)
+    local Make, _, Place, Header = Home:SetupCards(Window, Page)
     local Avatars, Thumbs = {}, {}
     local PaintAvatar, NewAvatar = Home:SetupAvatars(Window, Config, Player, Palette, NameSource, Avatars, Thumbs)
     local Info = Make("PlayerInfo")
@@ -1003,7 +964,7 @@ function Home.Build(Window: any)
     Home:BuildCopyName(Window, Player, Palette, TrueName, Info, ActionY)
     local PlaytimeVal, SessionVal, RefreshIdentity = Home:BuildPlayerActions(Window, Config, Palette, Info, Rail, ActionY)
     local Credits = Make("Credits")
-    Home:BuildCreditsCard(Window, Config, Palette, LeftWidth, Header, Credits)
+    Home:BuildCreditsCard(Window, LeftWidth, Header, Credits)
     local Hero = Make("Hero", { Tone = { "HeroLit", "Card", 0 }, Clip = true })
     local HeroConfigBanner = type(Config.Hero) == "table" and Config.Hero or {}
     local BannerSetting = HeroConfigBanner.Banner
@@ -1079,9 +1040,8 @@ function Home.Build(Window: any)
     local PaintView, EmptyNote = Home:BuildActiveView(Window, Palette, Active, Panel)
     local Chips = {}
     local ChipWidth = 190
+    local Listed = {}
     local function RefreshActive()
-        for _, v in ipairs(Chips) do v:Destroy() end
-        Chips = {}
         local Colors = Window:Theme()
         local Running = {}
         for _, v in ipairs(Window.ActiveFns) do
@@ -1099,6 +1059,12 @@ function Home.Build(Window: any)
         ClearLabel.TextColor3 = ClearColor
         ClearIcon.ImageColor3 = Eligible and Colors.Mute or Colors.Line
         EmptyNote.Visible = #Running == 0
+        local Same = #Listed == #Running
+        for k, v in ipairs(Running) do Same = Same and Listed[k] == v end
+        if Same then return end
+        Listed = Running
+        for _, v in ipairs(Chips) do v:Destroy() end
+        Chips = {}
         local Shown = math.min(#Running, 6)
         if #Running > 6 then Shown = 5 end
         for i = 1, Shown do
@@ -1217,22 +1183,6 @@ function Home.Build(Window: any)
         PaintStats()
     end
     Home:BindHeroMotion(Window, Hero, Follow, Aim, Visible)
-    local CardOrder = { Info, Hero, Overview, Pinned, Quick, Credits, Active }
-    local function Stagger()
-        if Window.Lite then return end
-        for k, v in ipairs(CardOrder) do
-            local Goal = Targets[v]
-            if Goal then
-                Motor.CancelAll(v)
-                v.Position = Goal + UDim2.fromOffset(0, 12)
-                task.delay((k - 1) * 0.04, function()
-                    if v.Parent and Targets[v] == Goal then
-                        Motor.Tween(v, { Position = Goal }, 0.45, "Quint.Out")
-                    end
-                end)
-            end
-        end
-    end
     local function Activate()
         local WasActive = State.active
         State.active = true
@@ -1253,10 +1203,7 @@ function Home.Build(Window: any)
         PaintStats()
         RefreshServerPlayers()
         if not Unsubscribe then Unsubscribe = Window:SubscribePerf(OnPerf) end
-        if not WasActive then
-            ResetFollow()
-            Stagger()
-        end
+        if not WasActive then ResetFollow() end
     end
     local function Deactivate()
         State.active = false

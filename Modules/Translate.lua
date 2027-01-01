@@ -12,8 +12,8 @@ local LivePalette = setmetatable({}, { __index = function(_, Key) return ActiveT
 
 function Translate:CurrentTheme() return ActiveTheme end
 
-function Translate:SetActiveTheme(Name: string)
-    if Themes[Name] then ActiveTheme = Themes[Name] end
+function Translate:SetActiveTheme(Name: string, Toon: boolean?)
+    ActiveTheme = Theme:Pick(Name, Toon) or ActiveTheme
 end
 
 local TranslationData = {

@@ -298,6 +298,7 @@ function WindowMT:BuildSearchPanel(Palette: any, PanelX: any, PanelWidth: any, T
     })
     local FieldEdge = Stroke(Palette.Line, 0.5, 1)
     FieldEdge.Name = "Edge"
+    Kit.Toon:Mark(self, FieldEdge, "Edge")
     local Field = New("Frame", {
         Name = "SearchField", BackgroundColor3 = Palette.Card, BorderSizePixel = 0, Visible = false, ZIndex = 8,
         AnchorPoint = self.TabContainer.AnchorPoint, Position = UDim2.new(0, self.SearchX or 252, 0.5, 0),

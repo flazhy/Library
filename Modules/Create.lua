@@ -57,7 +57,8 @@ function QuantumOnyx:SetupState(Config: any, Window: any)
     end
     if self.Themes[Window.ThemeName] then
         self.ThemeName = Window.ThemeName
-        Translate:SetActiveTheme(Window.ThemeName)
+        self.Toon = self.Save:Get("_opt_Cartoony", false) == true
+        Translate:SetActiveTheme(Window.ThemeName, self.Toon)
     end
 end
 
@@ -80,6 +81,7 @@ function QuantumOnyx:BuildBody(Config: any, Window: any, Palette: any, Radius: a
         Children = { Corner(Radius.Window) },
     }, Window.ScreenGui)
     Kit.Tone(Window.Body, Palette.BodyLit, Palette.Body, 90)
+    Kit.Toon:Mark(Window, Window.Body, "Outline")
     Window.UIScale.Parent = Window.Body
     Window.BackgroundFolder = Config.BackgroundFolder or (Window.RootFolder .. "/Backgrounds")
     Window.DefaultBackground = Config.Background
@@ -137,6 +139,7 @@ function QuantumOnyx:BuildTopBar(Window: any)
     Window.CreditsBtn = Window:MakeTopButton("CreditsBtn", Kit.Icons.users, 20, false, true)
     Window.SettingsBtn = Window:MakeTopButton("SettingsBtn", Kit.Icons.settings, 30)
     Window.NoticeBtn, Window.NoticeIcon = Window:MakeTopButton("NoticeBtn", Kit.Icons.bell, 40)
+    Kit.Toon:Mark(Window, Window.NoticeIcon, "Bell")
     local BadgePill = New("Frame", {
         Name = "NoticeBadgePill", BackgroundColor3 = Window:Theme().Bad, BorderSizePixel = 0,
         AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -2),
@@ -165,7 +168,7 @@ function QuantumOnyx:BuildTopBar(Window: any)
         BadgePill.BackgroundColor3 = Window:Theme().Bad
         BadgePill.Size = UDim2.fromOffset(Unread > 9 and 20 or 16, 12)
         if Window.NoticeIcon then
-            Window.NoticeIcon.ImageColor3 = Unread > 0 and Window:Theme().Text or Window:Theme().SubText
+            Window.NoticeIcon.ImageColor3 = Window:Theme().Toon and Color3.new(1, 1, 1) or Unread > 0 and Window:Theme().Text or Window:Theme().SubText
         end
     end
     Window.NoticeBadgePaint = PaintNoticeBadge
@@ -226,6 +229,7 @@ function QuantumOnyx:BuildPills(Window: any, Palette: any, Radius: any)
         Name = "Bar", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3),
         Size = UDim2.new(0.4, 0, 0, 2), ZIndex = 3, Children = { Corner(0, 1) },
     }, Window.TabIndicator), Palette.AccentLight, Palette.Accent, 0)
+    Kit.Toon:Mark(Window, Window.TabIndicator, "TabGlow")
     Window.TabScroll.InputChanged:Connect(function(Input: InputObject)
         if Input.UserInputType == Enum.UserInputType.MouseWheel then
             local Current = Window.TabScroll.CanvasPosition
@@ -237,12 +241,6 @@ function QuantumOnyx:BuildPills(Window: any, Palette: any, Radius: any)
         Size = UDim2.fromOffset(Window.ContentW, Window.ContentH), ZIndex = 2, ClipsDescendants = true,
     }, Window.Body)
     Window.Container = New("Folder", { Name = "Container" }, Window.MainContainer)
-    Window.PageCurtain = New("Frame", {
-        Name = "PageCurtain", BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Active = false,
-        Position = UDim2.fromOffset(0, Window.HeaderH + 4), Size = UDim2.new(1, 0, 1, -Window.HeaderH - 4), ZIndex = 3,
-        Children = { Corner(Radius.Window) },
-    }, Window.Body)
-    Kit.Tone(Window.PageCurtain, Theme.Mix(Palette.BodyLit, Palette.Body, 0.12), Palette.Body, 90)
     Window.Curtain = New("Frame", {
         Name = "Curtain", BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Active = false, ClipsDescendants = true,
         Size = UDim2.new(1, 0, 1, 0), ZIndex = 60, Children = { Corner(Radius.Window) },

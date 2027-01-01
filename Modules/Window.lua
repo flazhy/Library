@@ -37,7 +37,7 @@ function QuantumOnyx.new(Options: { [string]: any }?)
 end
 
 function QuantumOnyx:ThemeColor(Name: string)
-    local Palette = self.Themes[self.ThemeName] or Translate:CurrentTheme()
+    local Palette = Theme:Pick(self.ThemeName, self.Toon) or Translate:CurrentTheme()
     return Palette[Name] or Palette.Accent
 end
 
@@ -60,7 +60,7 @@ SectionMT.__index = SectionMT
 MenuMT.__index = MenuMT
 
 function WindowMT:Theme()
-    return self.Library.Themes[self.ThemeName] or Translate:CurrentTheme()
+    return Theme:Pick(self.ThemeName, self.Library.Toon) or Translate:CurrentTheme()
 end
 
 function WindowMT:ThemeColor(Name: string)
@@ -87,22 +87,37 @@ function WindowMT:SetSubtitle()
     self.SubtitleLabel.Text = Rich
 end
 
-function WindowMT:ApplyTheme(Name: string)
-    local Goal = self.Library.Themes[Name]
+function WindowMT:SetCartoony(Enabled: boolean)
+    self.Save:Save("_opt_Cartoony", Enabled)
+    self:ApplyTheme(self.ThemeName, Enabled)
+end
+
+function WindowMT:ApplyTheme(Name: string, Toon: boolean?)
+    if Toon == nil then Toon = self.Library.Toon end
+    local Goal = Theme:Pick(Name, Toon)
     if not Goal then return end
     local From = self:Theme()
+    self.Library.Toon = Toon
     self.ThemeName = Name
     self.Library.ThemeName = Name
-    Translate:SetActiveTheme(Name)
+    Translate:SetActiveTheme(Name, Toon)
     self.Save:Save("_activeTheme", Name)
     if From ~= Goal then
         Motor.Finish(self.ScreenGui)
-        Theme.Remap(self.ScreenGui, From, Goal)
+        Kit.Toon.Palette = Goal
+        local Visits = { Theme.Fixer(From, Goal) }
+        if From.Toon ~= Goal.Toon then Visits[2] = function(Object: Instance) Kit.Toon:Dress(Object) end end
+        Kit.Toon:Sweep(self, Visits)
+        if From.Toon ~= Goal.Toon then
+            self:SetFontPreset(self.FontPreset.Name, true)
+            for _, v in ipairs(self.Tabs) do self:PaintTab(v, v.Shown == "active", true) end
+        end
         local Toasts = self.Library.Notifications.GUI
         if Toasts then Theme.Remap(Toasts, From, Goal) end
     end
     self.Library.Notifications:Retheme()
     if self.SubtitleLabel then self:SetSubtitle() end
+    if self.NoticeBadgePaint then self.NoticeBadgePaint() end
     for _, v in ipairs(self.ThemeHooks) do pcall(v, Goal) end
     if From ~= Goal and not self.Lite and self.UIVisible and self.Curtain then
         Motor.CancelAll(self.Curtain)
@@ -290,7 +305,7 @@ function WindowMT:TabsContentWidth(Room: any)
     for _, v in ipairs(self.Tabs or {}) do
         local Label = v.Label
         local TextWidth = Label and math.ceil(Window:MeasureText(Label.Text or "", Label.TextSize or 15, Label.Font)) or 46
-        local Inner = TabPad * 2 + (v.Icon and (TabIcon + TabGap) or 0) + TextWidth
+        local Inner = TabPad * 2 + (v.Icon and v.Icon.Size.X.Offset + TabGap or 0) + TextWidth
         Total = Total + Inner + (Count > 0 and 6 or 0)
         Count += 1
     end
@@ -442,15 +457,11 @@ function WindowMT:SweepStaleOverlays()
     if not Body then return end
     for _, v in ipairs(Body:GetChildren()) do
         local Name = v.Name
-        if Name == "Curtain" or Name == "PageCurtain" or Name == "AvatarIntro" then
+        if Name == "Curtain" or Name == "AvatarIntro" then
             if v.Visible and v.BackgroundTransparency >= 0.99 and Name ~= "AvatarIntro" then
                 v.Visible = false
             end
         end
-    end
-    for _, v in ipairs({ "Curtain", "PageCurtain" }) do
-        local Node = Body:FindFirstChild(v)
-        if Node then Node.Active = false end
     end
 end
 
@@ -513,9 +524,9 @@ end
 function WindowMT:BuildOverlayHeader(TitleText: string, IconId: any, SubText: any, Options: { [string]: any }, Palette: any, Head: any, Dialog: any)
     Kit.Tone(Dialog, Palette.BodyLit, Palette.Body, 90)
     local Tile = Kit.IconTile(self, Dialog, IconId, 40, {
-        Anchor = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(40, 36), Natural = Options.Natural, Ratio = Options.Natural and 1 or nil,
+        Anchor = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(40, 36), Natural = Options.Natural,
     })
-    Tile.ZIndex, Tile.BackgroundTransparency = 22, Options.Natural and 1 or 0
+    Tile.ZIndex = 22
     local Pop = New("UIScale", { Name = "Pop", Scale = 1 }, Tile)
     Kit.Text(self, TitleText, "DialogTitle", {
         Position = UDim2.fromOffset(72, SubText and 15 or 25), Size = UDim2.new(1, -128, 0, 24), Truncate = true,
@@ -552,6 +563,8 @@ function WindowMT:BuildOverlayHeader(TitleText: string, IconId: any, SubText: an
         Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 24,
     })
     if Options.Ripple then Kit.Ripple(CloseButton) end
+    Kit.Toon:Mark(self, Dialog, "Shell")
+    Kit.Toon:Mark(self, CloseButton, "Close")
     return Pop, Scroll, CloseButton
 end
 
@@ -684,16 +697,32 @@ function WindowMT:IsTabActive(Entry: any): boolean
     return self.SearchActiveFrame ~= nil and self.PageOwner[self.SearchActiveFrame] == Entry
 end
 
+function WindowMT:TabGoal(State: string)
+    local Palette = self:Theme()
+    if Palette.Toon then
+        return {
+            BackgroundColor3 = State == "active" and Palette.AccentSoft or State == "hover" and Palette.Card or Palette.Tile,
+            BackgroundTransparency = 0,
+        }
+    end
+    return {
+        BackgroundColor3 = State == "idle" and Palette.Card or Palette.AccentSoft,
+        BackgroundTransparency = State == "active" and 0.62 or State == "hover" and 0.82 or 1,
+    }
+end
+
+function WindowMT:HopTab(Entry: any)
+    Motor.Set(Entry.Pop, { Scale = 0.9 })
+    Motor.Tween(Entry.Pop, { Scale = 1 }, 0.26, "Quint.Out")
+end
+
 function WindowMT:PaintTab(Entry: any, Active: any, Instant: boolean?, Duration: number?)
     local Palette = self:Theme()
     local State = Active and "active" or "idle"
     if Entry.Shown == State and not Instant then return end
     Entry.Shown = State
     local Goal = { TextColor3 = Active and Palette.Text or Palette.SubText }
-    local ButtonGoal = {
-        BackgroundColor3 = Active and Palette.AccentSoft or Palette.Card,
-        BackgroundTransparency = Active and 0.62 or 1,
-    }
+    local ButtonGoal = self:TabGoal(State)
     if Instant then
         Motor.Set(Entry.Label, Goal)
         Motor.Set(Entry.Button, ButtonGoal)
@@ -712,7 +741,7 @@ function WindowMT:MoveIndicator(Button: any, Instant: boolean?)
     local OldButton = Old and Old.Name == "Rail" and Old.Parent or Old
     local Scale = math.max(self.UIScale.Scale, 0.01)
     local FromX, FromWidth
-    if not Instant and Old and Old ~= Holder and OldButton and OldButton:IsA("GuiObject") then
+    if not Instant and not self:Theme().Toon and Old and Old ~= Holder and OldButton and OldButton:IsA("GuiObject") then
         local Source = (Motor.IsTweening(Indicator) and Indicator.AbsoluteSize.X > 1) and Indicator or OldButton
         FromX = (Source.AbsolutePosition.X - Button.AbsolutePosition.X) / Scale
         FromWidth = Source.AbsoluteSize.X / Scale
@@ -781,15 +810,6 @@ function WindowMT:RevealTab(TabButton: GuiButton?, Instant: boolean?)
     end)
 end
 
-function WindowMT:FadePage()
-    local Curtain = self.PageCurtain
-    if not Curtain then return end
-    Motor.CancelAll(Curtain)
-    Curtain.BackgroundTransparency = 0.1
-    Curtain.Visible = true
-    Motor.Tween(Curtain, { BackgroundTransparency = 1 }, 0.24, "Sine.Out", function() Curtain.Visible = false end)
-end
-
 function WindowMT:PageOrder(Page: any)
     local Owner = self.PageOwner[Page]
     if not Owner then return 0 end
@@ -835,14 +855,15 @@ function WindowMT:ActivateScroll(Page: any, TabButton: GuiButton, _, SkipAnim: a
         TargetRoot.LastPage = Page
     end
     self:MoveIndicator(TabButton, SkipAnim)
+    if TargetRoot and TargetRoot ~= PrevRoot and not SkipAnim and self:Theme().Toon then self:HopTab(TargetRoot) end
+    Kit.Toon:Finish(Page)
     local Base = self.PageBase[Page] or 0
     Motor.CancelAll(Page)
     Page.Position = UDim2.new(0, 0, 0, Base)
     Page.Visible = true
     if not SkipAnim and not self.Lite and PrevPage and PrevPage ~= Page then
-        Page.Position = UDim2.new(0, self:PageOrder(Page) < self:PageOrder(PrevPage) and -20 or 20, 0, Base)
-        Motor.Tween(Page, { Position = UDim2.new(0, 0, 0, Base) }, 0.34, "Quint.Out")
-        self:FadePage()
+        Page.Position = UDim2.new(0, self:PageOrder(Page) < self:PageOrder(PrevPage) and -8 or 8, 0, Base)
+        Motor.Tween(Page, { Position = UDim2.new(0, 0, 0, Base) }, 0.22, "Quint.Out")
     end
     self:RevealTab(TabButton, SkipAnim)
     self.SearchActiveFrame = Page

@@ -61,6 +61,7 @@ function MenuMT:BuildServerList(Config: any, Window: any, Palette: any, Columns:
         TextSize = 12, AutoButtonColor = false, ZIndex = 3, Children = { Corner(8) },
     }, Frame)
     RegisterTranslatable(Refresh, Config.RefreshText or "Refresh")
+    Kit.Toon:Mark(Window, Refresh, "Ink")
     local Search = New("TextBox", {
         Name = "ServerFilter", BackgroundColor3 = Palette.Well, BorderSizePixel = 0,
         Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 0, 36),
@@ -461,57 +462,29 @@ function MenuMT:addSlider(Title: any, Min: any, Max: any, Default: any, Callback
 end
 
 function MenuMT:BuildRowPainter(Multimode: any, Window: any, Selected: any)
-    local function PaintRow(Row: GuiObject, Animate: boolean)
+    return function(Row: any, Animate: boolean?)
         local Palette = Window:Theme()
-        local Chosen = Selected(Row.Index)
-        local Fill = {
-            BackgroundColor3 = Chosen and Palette.AccentSoft or Palette.Tile,
-            BackgroundTransparency = Chosen and (Multimode and 0.5 or 0.68) or 1,
+        local Chosen, Toon = Selected(Row.Index), Palette.Toon
+        local Fill = Toon and (Chosen and Palette.Accent or Palette.Tile) or Chosen and Palette.AccentSoft or Palette.Tile
+        local Goals = {
+            [Row.Item] = { BackgroundColor3 = Theme.Mix(Fill, Palette.Line, 0.5), BackgroundTransparency = Toon and 0 or 1 },
+            [Row.Face] = { BackgroundColor3 = Fill, BackgroundTransparency = (Toon and 0) or (Chosen and (Multimode and 0.5 or 0.68)) or 1 },
+            [Row.Label] = { TextColor3 = Toon and (Chosen and Palette.OnAccent or Palette.Text) or Chosen and Palette.Text or Palette.SubText },
+            [Row.Mark] = { BackgroundColor3 = Chosen and (Toon and Palette.AccentLight or Palette.Accent) or Palette.Well, BackgroundTransparency = (Toon or Chosen) and 0 or 1 },
+            [Row.Ring] = { Color = Chosen and not Toon and Palette.AccentLight or Palette.Line, Transparency = Toon and 0 or Chosen and 0.08 or 0.24 },
         }
-        local Text = { TextColor3 = Chosen and Palette.Text or Palette.SubText }
-        local CheckBadge = Row.CheckBadge and {
-            BackgroundColor3 = Palette.Accent,
-            BackgroundTransparency = Chosen and 0 or 1,
-        }
-        local CheckBadgeStroke = Row.CheckBadgeStroke and {
-            Color = Chosen and Palette.AccentLight or Palette.Line,
-            Transparency = Chosen and 0.08 or 0.24,
-        }
+        for k, v in pairs(Goals) do
+            if Animate == false then Motor.Set(k, v) else Motor.Tween(k, v, 0.14, "Quad.Out") end
+        end
         local Preset = Window.Library.FontPreset
         if not (Preset and Preset.Regular) then Row.Label.Font = Chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium end
-        local BoxFill = Row.BoxFill and {
-            BackgroundColor3 = Chosen and Palette.Accent or Palette.Well,
-            BackgroundTransparency = Chosen and 0 or 1,
-        }
-        local BoxStroke = Row.BoxStroke and {
-            Color = Chosen and Palette.AccentLight or Palette.Line,
-            Transparency = Chosen and 0.08 or 0.24,
-        }
-        if Animate == false then
-            Motor.Set(Row.Item, Fill)
-            Motor.Set(Row.Label, Text)
-            if BoxFill then Motor.Set(Row.BoxFill, BoxFill) end
-            if BoxStroke then Motor.Set(Row.BoxStroke, BoxStroke) end
-            if CheckBadge then Motor.Set(Row.CheckBadge, CheckBadge) end
-            if CheckBadgeStroke then Motor.Set(Row.CheckBadgeStroke, CheckBadgeStroke) end
-        else
-            Motor.Tween(Row.Item, Fill, 0.14, "Quad.Out")
-            Motor.Tween(Row.Label, Text, 0.14, "Quad.Out")
-            if BoxFill then Motor.Tween(Row.BoxFill, BoxFill, 0.14, "Quad.Out") end
-            if BoxStroke then Motor.Tween(Row.BoxStroke, BoxStroke, 0.14, "Quad.Out") end
-            if CheckBadge then Motor.Tween(Row.CheckBadge, CheckBadge, 0.14, "Quad.Out") end
-            if CheckBadgeStroke then Motor.Tween(Row.CheckBadgeStroke, CheckBadgeStroke, 0.14, "Quad.Out") end
-        end
-        if Row.BoxFill then Row.BoxFill.Visible = true end
-        if Row.Check.Visible ~= Chosen then
-            Row.Check.Visible = Chosen
-            if Chosen and Animate ~= false then
-                Row.Check.Size = UDim2.fromOffset(6, 6)
-                Motor.Tween(Row.Check, { Size = Row.CheckSize }, 0.22, "Back.Out")
-            end
+        if Row.Check.Visible == Chosen then return end
+        Row.Check.Visible = Chosen
+        if Chosen and Animate ~= false then
+            Row.Check.Size = UDim2.fromOffset(6, 6)
+            Motor.Tween(Row.Check, { Size = Row.CheckSize }, 0.3, "Back.Out")
         end
     end
-    return PaintRow
 end
 
 function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((...any) -> ...any)?, Settings: { [string]: any }?)
@@ -607,7 +580,8 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     InitializeSelection()
     local Window = self.Window
     local Palette = Window:Theme()
-    local Head, Row, Gap, DialogWidth, DialogHeight = 50, 38, 2, 380, 460
+    local Toon = Palette.Toon == true
+    local Head, Row, Gap, DialogWidth, DialogHeight = 50, Toon and 42 or 38, Toon and 8 or 2, 380, 460
     local DropdownFrame = Kit.Card(Window, self.InnerSection, { Name = "DropdownCard", Height = Head })
     local HeaderRow = New("TextButton", {
         Name = "Dropdown", BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
@@ -661,7 +635,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
             if Force or Line.Spot ~= i then
                 Line.Spot, Line.Index = i, Shown[i]
                 Line.Label.Text = tostring(Options[Line.Index])
-                Line.Item.Position = UDim2.fromOffset(6, (i - 1) * Pitch)
+                Line.Item.Position = UDim2.fromOffset(6, (i - 1) * Pitch + (Toon and 3 or 0))
                 Line.Item.Visible = true
                 PaintRow(Line, false)
             end
@@ -674,6 +648,12 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     local function ApplyFilter()
         if not List then return end
         Aim = nil
+        if Toon ~= (Window:Theme().Toon == true) then
+            for _, v in ipairs(Rows) do v.Item:Destroy() end
+            table.clear(Rows)
+            Toon = not Toon
+            Row, Gap = Toon and 42 or 38, Toon and 8 or 2
+        end
         local Query = string.lower(FilterText)
         table.clear(Shown)
         for k, v in ipairs(Options) do
@@ -681,7 +661,7 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         end
         Empty.Visible = #Shown == 0
         Empty.Text = #Options == 0 and "No options" or "No matches"
-        local Total = #Shown == 0 and 44 or #Shown * (Row + Gap) - Gap
+        local Total = #Shown == 0 and 44 or #Shown * (Row + Gap) - Gap + (Toon and 6 or 0)
         List.CanvasSize = UDim2.fromOffset(0, Total)
         List.Size = UDim2.new(1, 0, 0, math.min(Total, ListMax()))
         Place(true)
@@ -691,54 +671,35 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
         pcall(Callback, Value)
     end
     function BuildRow(Index: number)
-        local Colors = Window:Theme()
-        local Selected0 = Selected(Index)
-        local ItemChildren = { Corner(10) }
+        local Lip = Toon and 4 or 0
         local Item = New("TextButton", {
-            Name = "Option", BackgroundColor3 = Selected0 and Colors.AccentSoft or Colors.Tile,
-            BackgroundTransparency = Selected0 and (Multimode and 0.5 or 0.68) or 1,
-            BorderSizePixel = 0, AutoButtonColor = false, Text = "", Size = UDim2.new(1, -12, 0, Row), ZIndex = 4,
-            Children = ItemChildren,
+            Name = "Option", BorderSizePixel = 0, AutoButtonColor = false, Text = "", Size = UDim2.new(1, -12, 0, Row), ZIndex = 4,
+            Children = { Corner(Toon and 14 or 10) },
         }, List)
+        Kit.Toon:Mark(Window, Item, "Ink")
+        local Face = New("Frame", {
+            Name = "Face", BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, -Lip), ZIndex = 4, Children = { Corner(Toon and 14 or 10) },
+        }, Item)
         local LabelX = Multimode and 44 or 16
         local Base = UDim2.new(0, LabelX, 0, 0)
-        local ItemLabel = Helpers.Label(tostring(Options[Index]), {
+        local Line = { Index = Index, Item = Item, Face = Face, Base = Base, Ring = Stroke(nil, 0, Toon and 2 or 1.25) }
+        Line.Label = Helpers.Label(tostring(Options[Index]), {
             Name = "Label", Position = Base, Size = UDim2.new(1, -(LabelX + 44), 1, 0),
-            Font = Selected0 and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 14,
-            Color = Selected0 and Colors.Text or Colors.SubText, Truncate = true, ZIndex = 5, Parent = Item,
+            Font = Enum.Font.GothamBold, TextSize = Toon and 15 or 14, Truncate = true, ZIndex = 5, Parent = Face,
         })
-        local Line = { Index = Index, Item = Item, Label = ItemLabel, Base = Base }
-        if Multimode then
-            Line.BoxStroke = Stroke(Selected0 and Colors.AccentLight or Colors.Line, Selected0 and 0.08 or 0.24, 1.25)
-            Line.Box = New("Frame", {
-                Name = "Box", BackgroundTransparency = 1, BorderSizePixel = 0,
-                AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(20, 20),
-                ZIndex = 5, Children = { Corner(6), Line.BoxStroke },
-            }, Item)
-            Line.BoxFill = New("Frame", {
-                Name = "Fill", BackgroundColor3 = Selected0 and Colors.Accent or Colors.Well,
-                BackgroundTransparency = Selected0 and 0 or 1, BorderSizePixel = 0,
-                Size = UDim2.fromScale(1, 1),
-                Visible = true, ZIndex = 6, Children = { Corner(6) },
-            }, Line.Box)
-            Line.Check = Kit.Icon(Line.Box, Kit.Icons.tick, 17, nil, {
-                Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-                Visible = Selected0, ZIndex = 7,
-            })
-        else
-            Line.CheckBadgeStroke = Stroke(Selected0 and Colors.AccentLight or Colors.Line, Selected0 and 0.08 or 0.24, 1.25)
-            Line.CheckBadge = New("Frame", {
-                Name = "CheckBadge", BackgroundColor3 = Colors.Accent,
-                BackgroundTransparency = Selected0 and 0 or 1, BorderSizePixel = 0,
-                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -24, 0.5, 0),
-                Size = UDim2.fromOffset(20, 20), ZIndex = 5,
-                Children = { Corner(0, 1), Line.CheckBadgeStroke },
-            }, Item)
-            Line.Check = Kit.Icon(Line.CheckBadge, Kit.Icons.tick, 17, nil, {
-                Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-                Visible = Selected0, ZIndex = 6,
-            })
-        end
+        Line.Mark = New("Frame", {
+            Name = "Mark", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(Toon and 22 or 20, Toon and 22 or 20), ZIndex = 5,
+            Position = Multimode and UDim2.new(0, 24, 0.5, 0) or UDim2.new(1, -24, 0.5, 0),
+            Children = { Multimode and Corner(Toon and 8 or 6) or Corner(0, 1), Line.Ring },
+        }, Face)
+        Line.Check = Kit.Icon(Line.Mark, Kit.Icons.tick, Toon and 20 or 17, nil, {
+            Name = "Check", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 6,
+        })
+        Item.MouseButton1Down:Connect(function()
+            if Motor.Lite or Lip == 0 then return end
+            Face.Position = UDim2.fromOffset(0, Lip)
+            Motor.Tween(Face, { Position = UDim2.new() }, 0.3, "Back.Out")
+        end)
         Line.CheckSize = Line.Check.Size
         Item.Activated:Connect(function()
             local Spot = Line.Index
@@ -806,8 +767,9 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
     local function Build(Scroll: ScrollingFrame)
         local Colors = Window:Theme()
         if Searchable then
-            local Ring = Stroke(Colors.Accent, 1, 1)
+            local Ring = Stroke(Colors.Line, 1, 1)
             Ring.Name = "Edge"
+            Kit.Toon:Mark(Window, Ring, "Edge")
             local Wrap = New("Frame", {
                 Name = "SearchWrap", BackgroundColor3 = Colors.Tile, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 36),
                 LayoutOrder = 1, ZIndex = 3, Children = { Corner(10), Ring },
@@ -821,8 +783,8 @@ function MenuMT:addDropdown(Title: any, Default: any, Options: any, Callback: ((
                 TextColor3 = Colors.Text, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
                 BorderSizePixel = 0, ClearTextOnFocus = false, ZIndex = 4,
             }, Wrap)
-            SearchBox.Focused:Connect(function() Motor.Tween(Ring, { Transparency = 0.3 }, 0.18, "Quad.Out") end)
-            SearchBox.FocusLost:Connect(function() Motor.Tween(Ring, { Transparency = 1 }, 0.22, "Quad.Out") end)
+            SearchBox.Focused:Connect(function() Motor.Tween(Ring, { Color = Window:Theme().Accent, Transparency = Toon and 0 or 0.3 }, 0.18, "Quad.Out") end)
+            SearchBox.FocusLost:Connect(function() Motor.Tween(Ring, { Color = Window:Theme().Line, Transparency = Toon and 0 or 1 }, 0.22, "Quad.Out") end)
             SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
                 FilterText = SearchBox.Text
                 ApplyFilter()
@@ -1251,6 +1213,7 @@ function MenuMT:addKeybind(Title: any, Default: any, Callback: ((...any) -> ...a
         AutoButtonColor = false, ZIndex = 4,
         Children = { Corner(Theme.Radius.Chip) },
     }, KeybindFrame)
+    Kit.Toon:Mark(Window, KeybindButton, "Ink")
     local function FormatKey(Key: any)
         if typeof(Key) == "EnumItem" then return Key.Name end
         return tostring(Key or "None")

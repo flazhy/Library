@@ -74,7 +74,7 @@ function Island:Expand(Enabled: boolean)
         Motor.Tween(self.Body, { Position = UDim2.fromOffset(16, 60) }, 0.4, "Quint.Out")
         Motor.Tween(self.StopZoom, { Scale = 1 }, 0.3, "Back.Out")
     end
-    Motor.Tween(self.Logo, { Size = UDim2.fromOffset(Enabled and 32 or 26, Enabled and 32 or 26) }, 0.25, "Back.Out")
+    Motor.Tween(self.Logo, { Size = UDim2.fromOffset(Enabled and 38 or 32, Enabled and 38 or 32) }, 0.25, "Back.Out")
     Motor.Tween(self.Head, { Size = UDim2.new(1, 0, 0, Enabled and 56 or Size.Small) }, 0.25, "Quint.Out", function()
         if not self.Open then self.Body.Visible = false end
     end)
@@ -148,8 +148,8 @@ function Island:Build()
     self.Zoom = New("UIScale", { Scale = self:Scale() }, self.Frame)
     self.Head = New("Frame", { Name = "Head", BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, Size.Small), ZIndex = 42 }, self.Frame)
     self.Logo = New("ImageLabel", {
-        Name = "Logo", BackgroundTransparency = 1, Image = Kit.Logo, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 25, 0.5, 0),
-        Size = UDim2.fromOffset(26, 26), ZIndex = 43, Children = { Corner(0, 1) },
+        Name = "Logo", BackgroundTransparency = 1, Image = "rbxassetid://131944493403517", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 25, 0.5, 0),
+        Size = UDim2.fromOffset(32, 32), ZIndex = 43,
     }, self.Head)
     self.Title = Kit.Plain(Window, "", "Head", {
         Name = "Title", TextSize = 13, Position = UDim2.new(0, 48, 0.5, -16), Size = UDim2.new(1, -88, 0, 16), Truncate = true, ZIndex = 43, Parent = self.Head,
