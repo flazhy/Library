@@ -1,5 +1,5 @@
 local Config = {
-    BaseUrl = "https://raw.githubusercontent.com/flazhy/Library/refs/heads/Lib/Modules/",
+    BaseUrl = "https://raw.githubusercontent.com/flazhy/Library/a6e99a0c60ff0a0d699b40e1c14bb617178d94be/Modules/",
     Attempts = 3,
     Files = {
         "Services", "Motor", "Theme", "Helpers", "Kit", "Ayaha",
